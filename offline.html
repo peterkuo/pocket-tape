@@ -1,0 +1,4111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#e9e7e0">
+  <meta name="description" content="Pocket Tape — a Braun-inspired offline cassette voice memo recorder with physical tape reels, timestamp marks, variable speed playback, and local WAV/WebM export. Zero upload.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Pocket Tape">
+  <meta property="og:description" content="Braun-inspired offline cassette voice memo recorder. Dual reels, mechanical clicks, timestamp marks, 0.75×/1×/1.25× playback, and local WAV/WebM export.">
+  <title>Pocket Tape</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #d9d6ce;
+  --surface: #eceae3;
+  --surface-hi: #f4f2ec;
+  --surface-lo: #dedbd2;
+  --ink: #222426;
+  --muted: #525558;
+  --accent: #c84b28;
+  --accent-dark: #9e381c;
+  --green: #3d7550;
+  --amber: #a86c16;
+  --line: #c7c4bb;
+  --bezel: #1d1f21;
+  --radius: 14px;
+  --tap-min: 44px;
+  --top-gap: 36px;
+  font: 100%/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(28px, 4.2svh, 42px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 16px; }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+    max(14px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  background: linear-gradient(180deg, #dfdcd5 0%, #d4d1c9 100%);
+}
+
+main {
+  width: min(100%, 34rem);
+  min-width: 0;
+  display: grid;
+  gap: clamp(8px, 1.4vh, 12px);
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.brand-group strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.meta-line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  color: var(--muted);
+  user-select: text;
+  white-space: nowrap;
+}
+
+.meta-line small {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.byline { color: #5b5e61; }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  font-size: 0.92rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 6px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 11rem;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+
+#help {
+  font-weight: 700;
+  width: var(--tap-min);
+  padding: 0;
+}
+
+button:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid #2b6cb0;
+  outline-offset: 2px;
+}
+
+/* Error escape banner */
+.error-banner {
+  position: fixed;
+  inset-block-start: max(10px, env(safe-area-inset-top));
+  inset-inline: 14px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #2b2220;
+  color: #f6f4ef;
+  padding: 10px 14px;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #00000033;
+}
+.error-banner button {
+  background: var(--accent);
+  border-color: var(--accent-dark);
+  color: #fff;
+  white-space: nowrap;
+}
+
+/* Braun Chassis Deck */
+.deck {
+  background: linear-gradient(180deg, var(--surface-hi) 0%, var(--surface) 45%, #e3e0d8 100%);
+  border: 1px solid #bfbcb2;
+  border-radius: 18px;
+  padding: clamp(13px, 2.4vw, 18px);
+  display: grid;
+  gap: clamp(9px, 1.5vh, 13px);
+  box-shadow:
+    inset 0 1px 0 #ffffffc0,
+    inset 0 -2px 0 #c8c5bc,
+    0 10px 28px #1d1f211c,
+    0 2px 5px #1d1f2112;
+  min-width: 0;
+}
+
+/* Instrument Row: Speaker Grille + Digital Tape Counter */
+.instrument-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.speaker-grille {
+  color: #777975;
+  display: flex;
+  align-items: center;
+  padding: 4px 2px;
+}
+
+.speaker-grille svg {
+  display: block;
+  width: 104px;
+  height: auto;
+}
+
+.counter-bezel {
+  background: var(--bezel);
+  color: #ecebe6;
+  border-radius: 10px;
+  padding: 9px 13px;
+  border: 1px solid #0e1011;
+  box-shadow: inset 0 2px 6px #0000007a, 0 1px 0 #ffffff99;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: #c2c5c8;
+  min-height: 1.1em;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5b5f63;
+  flex-shrink: 0;
+}
+.status-dot.is-rec {
+  background: #eb5531;
+  box-shadow: 0 0 8px #eb5531cc;
+  animation: recPulse 1.1s ease-in-out infinite;
+}
+.status-dot.is-play {
+  background: #5cb979;
+  box-shadow: 0 0 6px #5cb97999;
+}
+.status-dot.is-pause {
+  background: #e2a23b;
+}
+
+@keyframes recPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.42; }
+}
+
+.source-badge {
+  margin-inline-start: auto;
+  background: #36393c;
+  color: #e6dfd1;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+}
+
+.readout-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.time-main {
+  font-size: clamp(1.38rem, 4.4vw, 1.82rem);
+  font-weight: 600;
+  color: #f4f2ec;
+  letter-spacing: 0.02em;
+}
+
+.time-sep {
+  color: #6a6e73;
+  font-size: 0.96rem;
+}
+
+.time-total {
+  font-size: 0.98rem;
+  color: #a9adb1;
+}
+
+.vu-strip {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 3px;
+  height: 5px;
+}
+
+.vu-strip span {
+  border-radius: 1.5px;
+  background: #2f3336;
+  transition: background-color 60ms linear;
+}
+.vu-strip span.lit { background: #6ab983; }
+.vu-strip span.lit-warm { background: #e0a53c; }
+.vu-strip span.lit-hot { background: #eb5531; }
+
+/* Smoked Acrylic Cassette Window */
+.cassette-window {
+  border-radius: 14px;
+  padding: 4px;
+  background: #cecbc2;
+  box-shadow: inset 0 2px 5px #00000028, 0 1px 0 #ffffffb0;
+  overflow: hidden;
+}
+
+.cassette-window svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 11px;
+}
+
+/* Tactile Timeline & Bookmark Pins */
+.timeline-wrap {
+  padding-inline: 2px;
+}
+
+.timeline-track {
+  position: relative;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  border-radius: 8px;
+}
+
+.timeline-track::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 8px;
+  border-radius: 99px;
+  background: #c8c5bc;
+  box-shadow: inset 0 1px 3px #00000033;
+}
+
+.timeline-fill {
+  position: relative;
+  height: 8px;
+  width: 0%;
+  border-radius: 99px;
+  background: #404347;
+  pointer-events: none;
+}
+
+.timeline-track.is-rec .timeline-fill {
+  background: var(--accent);
+}
+
+.timeline-marks {
+  position: absolute;
+  inset-inline: 0;
+  top: 2px;
+  bottom: 2px;
+  pointer-events: none;
+}
+
+.timeline-pin {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: #d38b1e;
+  box-shadow: 0 0 0 1px #f4f2ec;
+}
+
+.timeline-head {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--surface-hi);
+  border: 2px solid #2b2d2f;
+  box-shadow: 0 1px 4px #00000033;
+  pointer-events: none;
+}
+
+.timeline-track.is-rec .timeline-head {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* Fixed-min-height Notice Strip (zero layout shift) */
+.notice {
+  margin: 0;
+  min-height: 2.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.84rem;
+  line-height: 1.3;
+  color: var(--muted);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #e1dfd7;
+  border: 1px solid #d1cec5;
+}
+.notice.is-warn {
+  color: #7c2d17;
+  background: #f4e6e0;
+  border-color: #ddb9ab;
+}
+.notice.is-ok {
+  color: #214e31;
+  background: #e4ede6;
+  border-color: #bdd3c3;
+}
+
+/* Physical Mechanical Transport Deck */
+.transport-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.key {
+  position: relative;
+  min-width: 0;
+  min-height: 66px;
+  padding: 8px 4px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 10px;
+  border: 1px solid #b3b0a6;
+  background: linear-gradient(180deg, #f3f1eb 0%, #dfddd5 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffffcf,
+    0 3px 0 #a9a69d,
+    0 5px 10px #1d1f2118;
+  transition: transform 65ms ease, box-shadow 65ms ease;
+}
+
+.key:active:not(:disabled),
+.key.is-latched {
+  transform: translateY(2.5px);
+  box-shadow:
+    inset 0 2px 5px #0000002e,
+    0 0.5px 0 #9f9c92;
+}
+
+.key-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.key-label {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.key-rec {
+  background: linear-gradient(180deg, #d85a35 0%, #be4523 100%);
+  border-color: #963419;
+  color: #fffaf7;
+  box-shadow:
+    inset 0 1px 0 #f49a7e,
+    0 3px 0 #8c3016,
+    0 5px 10px #1d1f2124;
+}
+.key-rec.is-latched {
+  background: linear-gradient(180deg, #a73a1b 0%, #993216 100%);
+  box-shadow: inset 0 2px 6px #4a150788, 0 0 0 2px #e56a4688;
+}
+
+.key-dark {
+  background: linear-gradient(180deg, #3b3e42 0%, #27292c 100%);
+  border-color: #191b1d;
+  color: #f4f2ec;
+  box-shadow:
+    inset 0 1px 0 #5b5f65,
+    0 3px 0 #16181a,
+    0 5px 10px #1d1f2124;
+}
+.key-dark.is-latched {
+  background: linear-gradient(180deg, #275336 0%, #1f442c 100%);
+  border-color: #163220;
+  box-shadow: inset 0 2px 6px #00000066, 0 0 0 1px #5cb97966;
+}
+
+.key-mark {
+  color: #7c4d09;
+  border-color: #c2b296;
+  background: linear-gradient(180deg, #f3ede0 0%, #e4dbc7 100%);
+  box-shadow:
+    inset 0 1px 0 #fffdf7,
+    0 3px 0 #b19e7c,
+    0 5px 10px #1d1f2114;
+}
+
+.key-eject {
+  color: #494c50;
+}
+
+/* Speed & Export Utility Row */
+.utility-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.speed-group {
+  display: inline-flex;
+  background: #d3d0c7;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid #bab7ad;
+  gap: 2px;
+}
+
+.seg-btn {
+  min-width: 52px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  padding: 4px 9px;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #3d4043;
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--surface-hi);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #00000024;
+}
+
+.export-group {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 13px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  border-radius: 10px;
+  border-color: #b4b1a8;
+  background: var(--surface-hi);
+  white-space: nowrap;
+}
+
+.export-primary {
+  background: #27292c;
+  color: #f4f2ec;
+  border-color: #181a1c;
+}
+
+.export-primary:disabled {
+  background: #c8c5bc;
+  color: #525558;
+  border-color: #b4b1a8;
+  opacity: 0.65;
+}
+
+/* Bookmarks Tray (fixed min-height so adding marks never jumps layout) */
+.marks-tray {
+  border-top: 1px solid #cbc8bf;
+  padding-top: 10px;
+  display: grid;
+  gap: 8px;
+  min-height: 5.8rem;
+  align-content: start;
+}
+
+.marks-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.marks-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.marks-title bdi {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: 4px;
+  color: var(--ink);
+}
+
+.copy-marks-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  min-width: 44px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  border-radius: 8px;
+}
+
+.marks-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 6.8rem;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.marks-empty {
+  margin: 4px 0;
+  font-size: 0.83rem;
+  color: var(--muted);
+}
+
+.mark-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #c3b69e;
+  border-radius: 8px;
+  background: #f5f1e7;
+  overflow: hidden;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.mark-jump, .mark-del {
+  min-width: 34px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.mark-jump strong {
+  color: #8f580a;
+  margin-inline-end: 5px;
+}
+.mark-del {
+  border-inline-start: 1px solid #dfd4bf;
+  color: var(--muted);
+  padding-inline: 7px;
+}
+.mark-jump:hover, .mark-del:hover {
+  background: #e9e2d2;
+}
+
+/* Non-shifting Toast */
+.toast {
+  position: fixed;
+  inset-block-end: max(22px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1f2123f2;
+  color: #f4f2ec;
+  padding: 9px 16px;
+  border-radius: 99px;
+  font-size: 0.88rem;
+  box-shadow: 0 8px 20px #00000033;
+  z-index: 30;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Dialogs */
+.modal {
+  color: var(--ink);
+  width: min(92vw, 29rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #f5f3ee;
+  padding: 20px;
+  box-shadow: 0 18px 48px #00000038;
+}
+
+.modal::backdrop {
+  background: #191b1d66;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dialog-head h2 { margin: 0; font-size: 1.18rem; }
+#confirmTitle { margin: 0 0 8px; font-size: 1.12rem; }
+#confirmBody { margin: 0 0 16px; font-size: 0.94rem; color: var(--muted); }
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.danger-btn {
+  background: var(--accent);
+  border-color: var(--accent-dark);
+  color: #fff;
+}
+
+.share-top {
+  margin-bottom: 14px;
+}
+
+.share-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #27292c;
+  color: #f4f2ec;
+  border-color: #181a1c;
+  font-weight: 600;
+}
+
+.prefs-box {
+  background: #eceae3;
+  border: 1px solid #d1cec5;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.prefs-box h3 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+
+.pref-row input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.pref-action {
+  min-height: 38px;
+  padding: 4px 11px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.guide-copy p {
+  margin: 0 0 10px;
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #e5e3db;
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem; }
+
+h3 { margin: 1rem 0 0.25rem; font-size: 0.96rem; }
+p { margin-top: 0.25rem; }
+
+footer {
+  border-top: 1px solid #d0cdc4;
+  margin-top: 1.4rem;
+  padding-top: 0.9rem;
+  display: grid;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+footer p { margin: 0; color: var(--muted); }
+footer a, summary { color: #8c371d; cursor: pointer; }
+.more-apps {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Release history inside Help */
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.92rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--line);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+  touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+/* Responsive tuning */
+@media (max-width: 430px) {
+  .speaker-grille svg { width: 76px; }
+  .instrument-row { gap: 10px; }
+  .transport-bar { gap: 6px; }
+  .key { min-height: 62px; }
+  .utility-row { flex-direction: column; align-items: stretch; }
+  .speed-group { justify-content: space-between; }
+  .seg-btn { flex: 1; }
+  .export-group { margin-inline-start: 0; }
+  .export-btn { flex: 1; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .deck { padding: 12px; gap: 8px; }
+  .cassette-window svg { max-height: 120px; width: auto; margin-inline: auto; }
+  .key { min-height: 50px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <span id="errorText" data-text="unexpectedError">Unexpected error occurred.</span>
+    <button id="btnRecover" type="button" data-text="reloadApp">Reload</button>
+  </div>
+
+  <main>
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle" data-text="appName">Pocket Tape</strong>
+        <span class="meta-line" dir="ltr">
+          <small id="version"></small>
+          <small id="betaTag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="deck" aria-label="Tape recorder" dir="ltr">
+      <div class="instrument-row">
+        <div class="speaker-grille" aria-hidden="true">
+          <svg viewBox="0 0 112 40" width="112" height="40" focusable="false">
+            <g fill="currentColor">
+              <circle cx="8" cy="8" r="2.2"/><circle cx="20" cy="8" r="2.2"/><circle cx="32" cy="8" r="2.2"/><circle cx="44" cy="8" r="2.2"/><circle cx="56" cy="8" r="2.2"/><circle cx="68" cy="8" r="2.2"/><circle cx="80" cy="8" r="2.2"/><circle cx="92" cy="8" r="2.2"/><circle cx="104" cy="8" r="2.2"/>
+              <circle cx="8" cy="20" r="2.2"/><circle cx="20" cy="20" r="2.2"/><circle cx="32" cy="20" r="2.2"/><circle cx="44" cy="20" r="2.2"/><circle cx="56" cy="20" r="2.2"/><circle cx="68" cy="20" r="2.2"/><circle cx="80" cy="20" r="2.2"/><circle cx="92" cy="20" r="2.2"/><circle cx="104" cy="20" r="2.2"/>
+              <circle cx="8" cy="32" r="2.2"/><circle cx="20" cy="32" r="2.2"/><circle cx="32" cy="32" r="2.2"/><circle cx="44" cy="32" r="2.2"/><circle cx="56" cy="32" r="2.2"/><circle cx="68" cy="32" r="2.2"/><circle cx="80" cy="32" r="2.2"/><circle cx="92" cy="32" r="2.2"/><circle cx="104" cy="32" r="2.2"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="counter-bezel" aria-live="off">
+          <div class="status-line">
+            <span id="statusDot" class="status-dot" aria-hidden="true"></span>
+            <span id="statusLabel" class="status-label">READY</span>
+            <span id="sourceBadge" class="source-badge" hidden>DEMO</span>
+          </div>
+          <div class="readout-line">
+            <output id="timeElapsed" class="time-main">00:00.0</output>
+            <span class="time-sep">/</span>
+            <span id="timeTotal" class="time-total">00:00</span>
+          </div>
+          <div class="vu-strip" id="vuStrip" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cassette-window" aria-hidden="true">
+        <svg id="cassetteSvg" viewBox="0 0 360 156" width="360" height="156" focusable="false">
+          <defs>
+            <linearGradient id="glassSheen" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.09"/>
+              <stop offset="45%" stop-color="#ffffff" stop-opacity="0.02"/>
+              <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+            </linearGradient>
+            <radialGradient id="tapeShade" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#2b201b"/>
+              <stop offset="72%" stop-color="#3c2b22"/>
+              <stop offset="100%" stop-color="#221915"/>
+            </radialGradient>
+            <clipPath id="windowClip">
+              <rect x="8" y="8" width="344" height="140" rx="10"/>
+            </clipPath>
+          </defs>
+
+          <!-- Outer smoked acrylic housing -->
+          <rect x="2" y="2" width="356" height="152" rx="14" fill="#1f2123" stroke="#141617" stroke-width="2"/>
+          <g clip-path="url(#windowClip)">
+            <rect x="8" y="8" width="344" height="140" fill="#2a2d30"/>
+
+            <!-- Corner housing screws -->
+            <g fill="#56595c" stroke="#1b1c1e" stroke-width="1">
+              <circle cx="22" cy="22" r="4"/><line x1="19.5" y1="22" x2="24.5" y2="22" stroke="#1f2123" stroke-width="1.2"/>
+              <circle cx="338" cy="22" r="4"/><line x1="335.5" y1="22" x2="340.5" y2="22" stroke="#1f2123" stroke-width="1.2"/>
+              <circle cx="22" cy="134" r="4"/><line x1="19.5" y1="134" x2="24.5" y2="134" stroke="#1f2123" stroke-width="1.2"/>
+              <circle cx="338" cy="134" r="4"/><line x1="335.5" y1="134" x2="340.5" y2="134" stroke="#1f2123" stroke-width="1.2"/>
+            </g>
+
+            <!-- Braun minimalist tape label band -->
+            <rect x="44" y="16" width="272" height="22" rx="3" fill="#e9e6de"/>
+            <rect x="44" y="34" width="272" height="4" fill="#c84b28"/>
+            <text x="54" y="30" fill="#222426" font-size="9.5" font-weight="700" font-family="ui-monospace, Menlo, Consolas, monospace" letter-spacing="1.2">MEMO · C-3</text>
+            <text x="306" y="30" fill="#525457" font-size="8.5" font-weight="600" text-anchor="end" font-family="ui-monospace, Menlo, Consolas, monospace" letter-spacing="0.8">TYPE I · MONO</text>
+
+            <!-- Clear center bridge behind reels -->
+            <rect x="38" y="46" width="284" height="84" rx="10" fill="#181a1c" stroke="#393c40" stroke-width="1"/>
+
+            <!-- Subtle guide ticks along center window -->
+            <g stroke="#44484d" stroke-width="1">
+              <line x1="158" y1="118" x2="158" y2="124"/>
+              <line x1="169" y1="118" x2="169" y2="124"/>
+              <line x1="180" y1="115" x2="180" y2="124" stroke="#6c7075"/>
+              <line x1="191" y1="118" x2="191" y2="124"/>
+              <line x1="202" y1="118" x2="202" y2="124"/>
+            </g>
+
+            <!-- Magnetic oxide tape path lines (updated dynamically to touch reel tangents) -->
+            <path id="tapePath" d="M 60 88 L 46 128 L 314 128 L 300 88" fill="none" stroke="#4a372c" stroke-width="2" stroke-linecap="round"/>
+
+            <!-- Left Supply Reel -->
+            <circle id="tapeLeft" cx="108" cy="88" r="46" fill="url(#tapeShade)" stroke="#554136" stroke-width="1"/>
+            <circle id="tapeLeftRing" cx="108" cy="88" r="34" fill="none" stroke="#4c392f" stroke-width="0.7" opacity="0.65"/>
+            <g id="hubLeft" transform="translate(108 88) rotate(0)">
+              <circle r="19" fill="#dfddd6" stroke="#8a8880" stroke-width="1"/>
+              <circle r="11" fill="#181a1c"/>
+              <g fill="#181a1c">
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(60)"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(120)"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(180)"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(240)"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(300)"/>
+              </g>
+              <!-- Single dark index fin so angular speed difference is unmistakably readable -->
+              <rect x="-1.5" y="-18.6" width="3" height="7" rx="0.6" fill="#c84b28"/>
+            </g>
+
+            <!-- Right Take-up Reel -->
+            <circle id="tapeRight" cx="252" cy="88" r="24" fill="url(#tapeShade)" stroke="#554136" stroke-width="1"/>
+            <circle id="tapeRightRing" cx="252" cy="88" r="21" fill="none" stroke="#4c392f" stroke-width="0.7" opacity="0.65"/>
+            <g id="hubRight" transform="translate(252 88) rotate(0)">
+              <circle r="19" fill="#dfddd6" stroke="#8a8880" stroke-width="1"/>
+              <circle r="11" fill="#181a1c"/>
+              <g fill="#181a1c">
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(60)"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(120)"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(180)"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(240)"/>
+                <rect x="-1.8" y="-17.5" width="3.6" height="5.8" rx="0.8" transform="rotate(300)"/>
+              </g>
+              <rect x="-1.5" y="-18.6" width="3" height="7" rx="0.6" fill="#c84b28"/>
+            </g>
+
+            <!-- Center guide bridge cap -->
+            <path d="M 118 148 L 128 126 L 232 126 L 242 148 Z" fill="#232629" stroke="#3c4044" stroke-width="1"/>
+            <circle cx="144" cy="136" r="3" fill="#111213"/>
+            <circle cx="216" cy="136" r="3" fill="#111213"/>
+            <rect x="171" y="131" width="18" height="10" rx="2" fill="#111213"/>
+
+            <!-- Bottom acrylic reflection -->
+            <rect x="8" y="8" width="344" height="140" fill="url(#glassSheen)" pointer-events="none"/>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Tactile Tape Timeline with live bookmark pins -->
+      <div class="timeline-wrap">
+        <div id="timeline" class="timeline-track" role="slider" tabindex="0" aria-label="Tape position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="timelineFill" class="timeline-fill"></div>
+          <div id="timelineMarks" class="timeline-marks" aria-hidden="true"></div>
+          <div id="timelineHead" class="timeline-head"></div>
+        </div>
+      </div>
+
+      <p id="notice" class="notice" role="status" aria-live="polite" dir="auto" data-text="noticeIdle">Local memory only · Zero upload. Download after recording to keep.</p>
+
+      <!-- Physical Mechanical Transport Deck (5 keys) -->
+      <div class="transport-bar" role="group" aria-label="Transport controls">
+        <button id="btnRec" class="key key-rec" type="button" aria-pressed="false" aria-label="Record">
+          <span class="key-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="7.5" fill="currentColor"/></svg>
+          </span>
+          <span class="key-label" data-text="keyRec">REC</span>
+        </button>
+
+        <button id="btnPlay" class="key key-dark" type="button" aria-pressed="false" aria-label="Play / Pause" disabled>
+          <span class="key-icon" aria-hidden="true">
+            <svg id="iconPlay" viewBox="0 0 24 24" width="22" height="22"><path d="M7.5 5.5L19 12L7.5 18.5Z" fill="currentColor"/></svg>
+            <svg id="iconPause" viewBox="0 0 24 24" width="22" height="22" hidden><rect x="6.5" y="5.5" width="4" height="13" rx="1" fill="currentColor"/><rect x="13.5" y="5.5" width="4" height="13" rx="1" fill="currentColor"/></svg>
+          </span>
+          <span class="key-label" data-text="keyPlay">PLAY</span>
+        </button>
+
+        <button id="btnStop" class="key key-mid" type="button" aria-label="Stop" disabled>
+          <span class="key-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22"><rect x="6.5" y="6.5" width="11" height="11" rx="1.4" fill="currentColor"/></svg>
+          </span>
+          <span class="key-label" data-text="keyStop">STOP</span>
+        </button>
+
+        <button id="btnMark" class="key key-mark" type="button" aria-label="Mark timestamp" disabled>
+          <span class="key-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6.5 4.5H17.5V19.5L12 15.2L6.5 19.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="key-label" data-text="keyMark">MARK</span>
+        </button>
+
+        <button id="btnReset" class="key key-eject" type="button" aria-label="Clear memo" disabled>
+          <span class="key-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5.5L18.5 13H5.5Z" fill="currentColor"/><rect x="5.5" y="15.5" width="13" height="2.6" rx="0.8" fill="currentColor"/></svg>
+          </span>
+          <span class="key-label" data-text="keyClear">CLR</span>
+        </button>
+      </div>
+
+      <!-- Speed & Export Strip -->
+      <div class="utility-row">
+        <div class="speed-group" role="group" aria-label="Playback speed">
+          <button id="speed075" class="seg-btn" type="button" data-speed="0.75" aria-pressed="false">0.75×</button>
+          <button id="speed100" class="seg-btn" type="button" data-speed="1" aria-pressed="true">1×</button>
+          <button id="speed125" class="seg-btn" type="button" data-speed="1.25" aria-pressed="false">1.25×</button>
+        </div>
+
+        <div class="export-group">
+          <button id="btnWav" class="export-btn export-primary" type="button" disabled>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3.5V12.5M10 12.5L6.5 9M10 12.5L13.5 9M4 15.5H16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-text="exportWav">WAV</span>
+          </button>
+          <button id="btnWebm" class="export-btn" type="button" disabled>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3.5V12.5M10 12.5L6.5 9M10 12.5L13.5 9M4 15.5H16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="webmLabel">WebM</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Fixed-height Timestamp Bookmarks Tray -->
+      <div class="marks-tray" dir="auto">
+        <div class="marks-header">
+          <span class="marks-title"><span data-text="marksTitle">Marks</span> <bdi id="marksCount" dir="ltr">0</bdi></span>
+          <button id="btnCopyMarks" class="copy-marks-btn" type="button" disabled>
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 13V5A1.5 1.5 0 0 1 6 3.5H12.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span data-text="copyMarks">Copy</span>
+          </button>
+        </div>
+        <div id="marksList" class="marks-list">
+          <p id="marksEmpty" class="marks-empty" data-text="marksEmpty">No marks yet. Press Mark while recording or playing.</p>
+        </div>
+      </div>
+    </section>
+
+    <audio id="player" preload="auto"></audio>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="confirmDialog" class="modal" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmBody"></p>
+    <div class="confirm-actions">
+      <button id="confirmCancel" type="button" data-text="cancel">Cancel</button>
+      <button id="confirmExport" type="button" data-text="saveFirst">Download WAV</button>
+      <button id="confirmProceed" class="danger-btn" type="button"></button>
+    </div>
+  </dialog>
+
+  <dialog id="helpDialog" class="modal" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="share-top">
+      <button id="btnShare" class="share-btn" type="button">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 12.5V3.5M10 3.5L6.5 7M10 3.5L13.5 7M4 11V15.5A1.5 1.5 0 0 0 5.5 17H14.5A1.5 1.5 0 0 0 16 15.5V11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="shareApp">Share Pocket Tape</span>
+      </button>
+    </div>
+
+    <section class="prefs-box">
+      <h3 data-text="prefsTitle">Preferences</h3>
+      <label class="pref-row" for="toggleSound">
+        <span data-text="keySoundLabel">Mechanical key clicks</span>
+        <input id="toggleSound" type="checkbox" checked>
+      </label>
+      <div class="pref-row">
+        <span data-text="demoLabel">Test without a microphone</span>
+        <button id="btnDemo" class="pref-action" type="button" data-text="loadDemo">Load demo memo</button>
+      </div>
+    </section>
+
+    <div class="guide-copy">
+      <p><strong data-text="guideRecKey">Record</strong> <span data-text="guideRecBody">Tap REC to start a single local voice memo. Audio stays in memory only and is never uploaded.</span></p>
+      <p><strong data-text="guideMarkKey">Mark</strong> <span data-text="guideMarkBody">Press MARK while recording or playing to pin a timestamp bookmark. Tap a mark to jump straight back.</span></p>
+      <p><strong data-text="guidePlayKey">Playback & speed</strong> <span data-text="guidePlayBody">Use PLAY to review at 0.75×, 1×, or 1.25× speed. Click or drag the tape bar to seek.</span></p>
+      <p><strong data-text="guideSaveKey">Save locally</strong> <span data-text="guideSaveBody">Recordings are not stored permanently in browser cache. Always export WAV or WebM before closing or starting a new memo.</span></p>
+      <p><strong data-text="guideLimitKey">Browser limits</strong> <span data-text="guideLimitBody">Microphone access needs HTTPS (or localhost) and permission. Locking the screen or switching apps may pause recording.</span></p>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      <a id="moreApps" class="more-apps" target="_blank" rel="noopener noreferrer" data-text="moreApps">Explore more TaiOne apps ↗</a>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appName": "Pocket Tape",
+    "unexpectedError": "An unexpected error occurred.",
+    "reloadApp": "Reload",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "statusReady": "READY",
+    "statusRec": "REC",
+    "statusPlay": "PLAY",
+    "statusPause": "PAUSE",
+    "noticeIdle": "Local memory only · Zero upload. Download after recording to keep.",
+    "noticeRecording": "Recording locally… Press MARK to pin timestamps.",
+    "noticeSaved": "Held in memory only — download WAV / WebM to save before closing.",
+    "noticeDemo": "Demo tape loaded in memory — test speed, marks, and WAV export.",
+    "noticeMicDenied": "Microphone access denied or unavailable. Try Load demo memo in Help (?).",
+    "noticeMicUnsupported": "Recording needs HTTPS or localhost and browser support. Load demo memo in Help (?) to try playback.",
+    "noticeExported": "Downloaded {file}. Keep it safe on your device.",
+    "noticeCleared": "Tape cleared.",
+    "noticeWavError": "WAV conversion unavailable here — download the native audio file instead.",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "MARK",
+    "keyClear": "CLR",
+    "exportWav": "WAV",
+    "marksTitle": "Marks",
+    "copyMarks": "Copy",
+    "marksEmpty": "No marks yet. Press MARK while recording or playing.",
+    "copied": "Copied.",
+    "markAdded": "Mark #{n} pinned at {t}.",
+    "shareApp": "Share Pocket Tape",
+    "shareCopied": "Link copied.",
+    "shareTitle": "Pocket Tape",
+    "shareText": "Offline Braun-inspired cassette voice memo recorder. Zero upload.",
+    "prefsTitle": "Preferences",
+    "keySoundLabel": "Mechanical key clicks",
+    "demoLabel": "Test without a microphone",
+    "loadDemo": "Load demo",
+    "cancel": "Cancel",
+    "saveFirst": "Download WAV",
+    "confirmOverwriteTitle": "Replace current memo?",
+    "confirmOverwriteBody": "Your recording is only in memory and will be lost if you start a new take.",
+    "confirmOverwriteAction": "New take",
+    "confirmClearTitle": "Clear current memo?",
+    "confirmClearBody": "This removes the audio and all marks from memory. Download a copy first if you need it.",
+    "confirmClearAction": "Clear memo",
+    "guideRecKey": "Record",
+    "guideRecBody": "Tap REC to capture a single local voice memo. Audio stays in memory only and is never uploaded.",
+    "guideMarkKey": "Mark",
+    "guideMarkBody": "Press MARK while recording or playing to pin a timestamp bookmark. Tap a mark to jump straight back.",
+    "guidePlayKey": "Playback & speed",
+    "guidePlayBody": "Use PLAY to review at 0.75×, 1×, or 1.25× speed. Click or drag the tape bar to seek.",
+    "guideSaveKey": "Save locally",
+    "guideSaveBody": "Recordings are not stored permanently in browser cache. Always export WAV or WebM before closing or starting a new memo.",
+    "guideLimitKey": "Browser limits",
+    "guideLimitBody": "Microphone access needs HTTPS (or localhost) and permission. Locking the screen or switching apps may pause recording.",
+    "moreApps": "Explore more TaiOne apps ↗",
+    "moreAppsAria": "Explore more TaiOne apps (opens in a new tab)",
+    "ariaRec": "Record",
+    "ariaPlay": "Play",
+    "ariaPause": "Pause",
+    "ariaStop": "Stop",
+    "ariaMark": "Mark timestamp",
+    "ariaClear": "Clear memo",
+    "ariaTimeline": "Tape position",
+    "ariaDeleteMark": "Remove mark"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appName": "百靈磁帶錄音機",
+    "unexpectedError": "發生未預期的錯誤。",
+    "reloadApp": "重新載入",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "statusReady": "就緒",
+    "statusRec": "錄音",
+    "statusPlay": "播放",
+    "statusPause": "暫停",
+    "noticeIdle": "僅暫存本機記憶體・零上傳。錄完請下載音檔保存。",
+    "noticeRecording": "本機錄音中… 可隨時按「打點」標記時間書籤。",
+    "noticeSaved": "音檔僅暫存於記憶體，關閉前請務必下載 WAV／WebM 保存。",
+    "noticeDemo": "已載入範例磁帶，可試用變速、時間書籤與 WAV 匯出。",
+    "noticeMicDenied": "無法取得麥克風權限。可開啟說明（?）載入範例磁帶體驗。",
+    "noticeMicUnsupported": "錄音需要 HTTPS（或本機）環境。可開啟說明（?）載入範例磁帶試聽。",
+    "noticeExported": "已下載 {file}，請妥善保存在本機。",
+    "noticeCleared": "已清空磁帶。",
+    "noticeWavError": "此環境無法轉存 WAV，請改下載原生音檔。",
+    "keyRec": "錄音",
+    "keyPlay": "播放",
+    "keyStop": "停止",
+    "keyMark": "打點",
+    "keyClear": "清空",
+    "exportWav": "WAV",
+    "marksTitle": "時間書籤",
+    "copyMarks": "複製",
+    "marksEmpty": "尚無書籤。錄音或播放時按「打點」即可標記。",
+    "copied": "已複製。",
+    "markAdded": "已標記 #{n}（{t}）。",
+    "shareApp": "分享百靈磁帶錄音機",
+    "shareCopied": "已複製網址。",
+    "shareTitle": "百靈磁帶錄音機",
+    "shareText": "Dieter Rams 工業風離線磁帶語音備忘錄，100% 零上傳。",
+    "prefsTitle": "偏好設定",
+    "keySoundLabel": "實體按鍵咔嗒聲",
+    "demoLabel": "無麥克風測試",
+    "loadDemo": "載入範例",
+    "cancel": "取消",
+    "saveFirst": "先下載 WAV",
+    "confirmOverwriteTitle": "要覆蓋目前的錄音嗎？",
+    "confirmOverwriteBody": "目前錄音只暫存在記憶體中，開始新錄音後將會遺失。",
+    "confirmOverwriteAction": "開始新錄音",
+    "confirmClearTitle": "要清空目前的錄音嗎？",
+    "confirmClearBody": "這會移除記憶體中的音檔與所有時間書籤。需要留存請先下載。",
+    "confirmClearAction": "清空錄音",
+    "guideRecKey": "錄音",
+    "guideRecBody": "按「錄音」開始單次本機語音備忘錄。聲音只留在記憶體中，絕不上傳。",
+    "guideMarkKey": "打點",
+    "guideMarkBody": "邊錄或播放時按「打點」標記時間書籤，點書籤即可直接跳回該位置。",
+    "guidePlayKey": "回放與變速",
+    "guidePlayBody": "按「播放」支援 0.75×、1×、1.25× 回放，可點選或拖曳進度軌定位。",
+    "guideSaveKey": "下載保存",
+    "guideSaveBody": "瀏覽器不保證長期保存錄音，關閉分頁或重錄前請務必下載 WAV 或 WebM 音檔。",
+    "guideLimitKey": "使用限制",
+    "guideLimitBody": "麥克風需在 HTTPS（或 localhost）下授權。鎖屏或切換 App 可能會中斷錄音。",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "moreAppsAria": "查看 TaiOne 的其他應用程式（另開分頁）",
+    "ariaRec": "錄音",
+    "ariaPlay": "播放",
+    "ariaPause": "暫停",
+    "ariaStop": "停止",
+    "ariaMark": "標記時間書籤",
+    "ariaClear": "清空錄音",
+    "ariaTimeline": "磁帶播放位置",
+    "ariaDeleteMark": "刪除書籤"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appName": "百灵磁带录音机",
+    "unexpectedError": "发生意外错误。",
+    "reloadApp": "重新加载",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "statusReady": "就绪",
+    "statusRec": "录音",
+    "statusPlay": "播放",
+    "statusPause": "暂停",
+    "noticeIdle": "仅暂存本机内存・零上传。录完请下载音频保存。",
+    "noticeRecording": "本地录音中… 可随时按“打点”标记时间书签。",
+    "noticeSaved": "音频仅暂存于内存，关闭前请务必下载 WAV／WebM 保存。",
+    "noticeDemo": "已加载示例磁带，可试用变速、书签与 WAV 导出。",
+    "noticeMicDenied": "无法获取麦克风权限。可在说明（?）中加载示例磁带体验。",
+    "noticeMicUnsupported": "录音需要 HTTPS（或本地）环境。可在说明（?）中加载示例磁带。",
+    "noticeExported": "已下载 {file}，请妥善保存到本地。",
+    "noticeCleared": "已清空磁带。",
+    "noticeWavError": "当前环境无法转存 WAV，请改下载原生音频。",
+    "keyRec": "录音",
+    "keyPlay": "播放",
+    "keyStop": "停止",
+    "keyMark": "打点",
+    "keyClear": "清空",
+    "exportWav": "WAV",
+    "marksTitle": "时间书签",
+    "copyMarks": "复制",
+    "marksEmpty": "暂无书签。录音或播放时按“打点”即可标记。",
+    "copied": "已复制。",
+    "markAdded": "已标记 #{n}（{t}）。",
+    "shareApp": "分享百灵磁带录音机",
+    "shareCopied": "已复制链接。",
+    "shareTitle": "百灵磁带录音机",
+    "shareText": "工业风离线磁带语音备忘录，100% 零上传。",
+    "prefsTitle": "偏好设置",
+    "keySoundLabel": "机械按键咔嗒声",
+    "demoLabel": "无麦克风测试",
+    "loadDemo": "加载示例",
+    "cancel": "取消",
+    "saveFirst": "先下载 WAV",
+    "confirmOverwriteTitle": "要覆盖当前录音吗？",
+    "confirmOverwriteBody": "当前录音仅暂存在内存中，开始新录音后将会丢失。",
+    "confirmOverwriteAction": "开始新录音",
+    "confirmClearTitle": "要清空当前录音吗？",
+    "confirmClearBody": "这将清除内存中的音频和全部书签。如需留存请先下载。",
+    "confirmClearAction": "清空录音",
+    "guideRecKey": "录音",
+    "guideRecBody": "按“录音”开始单次本地语音备忘录。音频只留在内存中，绝不上传。",
+    "guideMarkKey": "打点",
+    "guideMarkBody": "录音或播放时按“打点”标记时间书签，点书签即可跳回。",
+    "guidePlayKey": "回放与变速",
+    "guidePlayBody": "按“播放”支持 0.75×、1×、1.25× 回放，可点击或拖动进度条定位。",
+    "guideSaveKey": "下载保存",
+    "guideSaveBody": "浏览器不保证长期保存录音，关闭页面或重录前请务必下载 WAV 或 WebM。",
+    "guideLimitKey": "使用限制",
+    "guideLimitBody": "麦克风需在 HTTPS（或 localhost）下授权。锁屏或切换应用可能暂停录音。",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "moreAppsAria": "查看 TaiOne 的其他应用（新标签页打开）",
+    "ariaRec": "录音",
+    "ariaPlay": "播放",
+    "ariaPause": "暂停",
+    "ariaStop": "停止",
+    "ariaMark": "标记时间书签",
+    "ariaClear": "清空录音",
+    "ariaTimeline": "磁带播放位置",
+    "ariaDeleteMark": "删除书签"
+  },
+  "ja": {
+    "name": "日本語",
+    "appName": "ポケットテープ録音機",
+    "unexpectedError": "予期しないエラーが発生しました。",
+    "reloadApp": "再読み込み",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "statusReady": "待機",
+    "statusRec": "録音",
+    "statusPlay": "再生",
+    "statusPause": "一時停止",
+    "noticeIdle": "メモリ内のみ・送信なし。録音後はファイルを保存してください。",
+    "noticeRecording": "ローカル録音中… MARK でタイムスタンプを追加できます。",
+    "noticeSaved": "メモリに一時保存中です。閉じる前に WAV／WebM をダウンロードしてください。",
+    "noticeDemo": "デモテープを読み込みました。速度変更・マーク・WAV 保存を試せます。",
+    "noticeMicDenied": "マイクを使用できません。ヘルプ（?）からデモテープを試せます。",
+    "noticeMicUnsupported": "録音には HTTPS または localhost が必要です。ヘルプ（?）でデモを試せます。",
+    "noticeExported": "{file} をダウンロードしました。",
+    "noticeCleared": "テープを消去しました。",
+    "noticeWavError": "WAV 変換に対応していません。元の音声ファイルを保存してください。",
+    "keyRec": "録音",
+    "keyPlay": "再生",
+    "keyStop": "停止",
+    "keyMark": "印",
+    "keyClear": "消去",
+    "exportWav": "WAV",
+    "marksTitle": "マーク",
+    "copyMarks": "コピー",
+    "marksEmpty": "まだマークはありません。録音・再生中に押して追加できます。",
+    "copied": "コピーしました。",
+    "markAdded": "マーク #{n}（{t}）を追加しました。",
+    "shareApp": "ポケットテープを共有",
+    "shareCopied": "リンクをコピーしました。",
+    "shareTitle": "ポケットテープ録音機",
+    "shareText": "オフライン動作のカセット風ボイスメモ録音機。アップロードなし。",
+    "prefsTitle": "設定",
+    "keySoundLabel": "ボタンのクリック音",
+    "demoLabel": "マイクなしで試す",
+    "loadDemo": "デモ読込",
+    "cancel": "キャンセル",
+    "saveFirst": "WAV を保存",
+    "confirmOverwriteTitle": "現在の録音を上書きしますか？",
+    "confirmOverwriteBody": "音声はメモリ内のみのため、新しく録音すると消去されます。",
+    "confirmOverwriteAction": "新しく録音",
+    "confirmClearTitle": "現在の録音を消去しますか？",
+    "confirmClearBody": "メモリ内の音声とすべてのマークが削除されます。必要なら先に保存してください。",
+    "confirmClearAction": "消去する",
+    "guideRecKey": "録音",
+    "guideRecBody": "録音ボタンで単発のボイスメモをローカル録音します。外部には送信しません。",
+    "guideMarkKey": "マーク",
+    "guideMarkBody": "録音・再生中に押して時間マークを付けられます。タップでその位置に戻れます。",
+    "guidePlayKey": "再生と速度",
+    "guidePlayBody": "0.75×・1×・1.25× で再生できます。テープバーを押すかドラッグして移動できます。",
+    "guideSaveKey": "ローカル保存",
+    "guideSaveBody": "ブラウザに長期保存はされません。閉じる前に WAV または WebM で保存してください。",
+    "guideLimitKey": "制限事項",
+    "guideLimitBody": "マイクは HTTPS（または localhost）での許可が必要です。画面ロック等で中断することがあります。",
+    "moreApps": "TaiOne の他のアプリを見る ↗",
+    "moreAppsAria": "TaiOne の他のアプリを見る（新しいタブ）",
+    "ariaRec": "録音",
+    "ariaPlay": "再生",
+    "ariaPause": "一時停止",
+    "ariaStop": "停止",
+    "ariaMark": "タイムスタンプを追加",
+    "ariaClear": "録音を消去",
+    "ariaTimeline": "再生位置",
+    "ariaDeleteMark": "マークを削除"
+  },
+  "ko": {
+    "name": "한국어",
+    "appName": "포켓 테이프 녹음기",
+    "unexpectedError": "예기치 않은 오류가 발생했습니다.",
+    "reloadApp": "새로고침",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "statusReady": "대기",
+    "statusRec": "녹음",
+    "statusPlay": "재생",
+    "statusPause": "일시정지",
+    "noticeIdle": "메모리 전용・업로드 없음. 녹음 후 파일로 다운로드하세요.",
+    "noticeRecording": "로컬 녹음 중… MARK로 시간 북마크를 찍을 수 있습니다.",
+    "noticeSaved": "메모리에만 임시 보관 중입니다. 닫기 전에 WAV／WebM으로 저장하세요.",
+    "noticeDemo": "데모 테이프가 로드되었습니다. 속도·북마크·WAV 내보내기를 테스트하세요.",
+    "noticeMicDenied": "마이크 권한이 없습니다. 도움말(?)에서 데모 테이프를 열 수 있습니다.",
+    "noticeMicUnsupported": "녹음은 HTTPS 또는 localhost가 필요합니다. 도움말(?)에서 데모를 열어보세요.",
+    "noticeExported": "{file} 파일을 다운로드했습니다.",
+    "noticeCleared": "테이프를 비웠습니다.",
+    "noticeWavError": "WAV 변환을 지원하지 않습니다. 원본 오디오 파일을 받으세요.",
+    "keyRec": "녹음",
+    "keyPlay": "재생",
+    "keyStop": "정지",
+    "keyMark": "표시",
+    "keyClear": "삭제",
+    "exportWav": "WAV",
+    "marksTitle": "북마크",
+    "copyMarks": "복사",
+    "marksEmpty": "북마크가 없습니다. 녹음 또는 재생 중 표시를 누르세요.",
+    "copied": "복사했습니다.",
+    "markAdded": "북마크 #{n} ({t}) 추가됨.",
+    "shareApp": "포켓 테이프 공유",
+    "shareCopied": "링크를 복사했습니다.",
+    "shareTitle": "포켓 테이프 녹음기",
+    "shareText": "업로드 없는 오프라인 카세트 스타일 음성 메모 녹음기.",
+    "prefsTitle": "환경설정",
+    "keySoundLabel": "기계식 버튼 클릭음",
+    "demoLabel": "마이크 없이 테스트",
+    "loadDemo": "데모 열기",
+    "cancel": "취소",
+    "saveFirst": "WAV 저장",
+    "confirmOverwriteTitle": "현재 녹음을 덮어쓸까요?",
+    "confirmOverwriteBody": "녹음은 메모리에만 보관되며 새로 녹음하면 사라집니다.",
+    "confirmOverwriteAction": "새 녹음",
+    "confirmClearTitle": "현재 녹음을 비울까요?",
+    "confirmClearBody": "메모리의 오디오와 모든 북마크가 삭제됩니다. 필요하면 먼저 다운로드하세요.",
+    "confirmClearAction": "비우기",
+    "guideRecKey": "녹음",
+    "guideRecBody": "녹음 버튼으로 단일 로컬 음성 메모를 저장합니다. 외부로 전송되지 않습니다.",
+    "guideMarkKey": "북마크",
+    "guideMarkBody": "녹음·재생 중 표시를 눌러 시간을 찍고, 눌러서 바로 이동하세요.",
+    "guidePlayKey": "재생 및 속도",
+    "guidePlayBody": "0.75×, 1×, 1.25× 속도로 듣고 바를 눌러 위치를 이동할 수 있습니다.",
+    "guideSaveKey": "로컬 저장",
+    "guideSaveBody": "브라우저 캐시에 영구 보관되지 않습니다. 닫기 전에 WAV 또는 WebM으로 다운로드하세요.",
+    "guideLimitKey": "브라우저 제한",
+    "guideLimitBody": "마이크는 HTTPS(또는 localhost) 권한이 필요하며 화면 잠금 시 녹음이 멈출 수 있습니다.",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "moreAppsAria": "TaiOne의 다른 앱 보기 (새 탭)",
+    "ariaRec": "녹음",
+    "ariaPlay": "재생",
+    "ariaPause": "일시정지",
+    "ariaStop": "정지",
+    "ariaMark": "시간 북마크 추가",
+    "ariaClear": "녹음 비우기",
+    "ariaTimeline": "재생 위치",
+    "ariaDeleteMark": "북마크 삭제"
+  },
+  "es": {
+    "name": "Español",
+    "appName": "Grabadora de cinta",
+    "unexpectedError": "Se produjo un error inesperado.",
+    "reloadApp": "Recargar",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "statusReady": "LISTO",
+    "statusRec": "REC",
+    "statusPlay": "PLAY",
+    "statusPause": "PAUSA",
+    "noticeIdle": "Solo memoria local · Sin subidas. Descarga el audio para guardarlo.",
+    "noticeRecording": "Grabando localmente… Pulsa MARCA para añadir tiempos.",
+    "noticeSaved": "Solo en memoria — descarga WAV o WebM antes de cerrar.",
+    "noticeDemo": "Cinta demo cargada. Prueba velocidad, marcas y exportación WAV.",
+    "noticeMicDenied": "Micrófono bloqueado o no disponible. Carga una demo en Ayuda (?).",
+    "noticeMicUnsupported": "Grabar requiere HTTPS o localhost. Prueba la demo en Ayuda (?).",
+    "noticeExported": "Descargado {file}. Guárdalo en tu dispositivo.",
+    "noticeCleared": "Cinta borrada.",
+    "noticeWavError": "No se pudo convertir a WAV; descarga el audio original.",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "MARCA",
+    "keyClear": "BORR.",
+    "exportWav": "WAV",
+    "marksTitle": "Marcas",
+    "copyMarks": "Copiar",
+    "marksEmpty": "Sin marcas aún. Pulsa MARCA al grabar o reproducir.",
+    "copied": "Copiado.",
+    "markAdded": "Marca #{n} en {t}.",
+    "shareApp": "Compartir Grabadora de cinta",
+    "shareCopied": "Enlace copiado.",
+    "shareTitle": "Grabadora de cinta",
+    "shareText": "Grabadora de notas de voz estilo casete, sin conexión ni subidas.",
+    "prefsTitle": "Preferencias",
+    "keySoundLabel": "Clic mecánico de teclas",
+    "demoLabel": "Probar sin micrófono",
+    "loadDemo": "Cargar demo",
+    "cancel": "Cancelar",
+    "saveFirst": "Descargar WAV",
+    "confirmOverwriteTitle": "¿Reemplazar grabación actual?",
+    "confirmOverwriteBody": "Tu audio solo está en memoria y se perderá al iniciar una nueva toma.",
+    "confirmOverwriteAction": "Nueva toma",
+    "confirmClearTitle": "¿Borrar grabación actual?",
+    "confirmClearBody": "Esto elimina el audio y las marcas de la memoria. Descarga antes si lo necesitas.",
+    "confirmClearAction": "Borrar",
+    "guideRecKey": "Grabar",
+    "guideRecBody": "Pulsa REC para grabar una nota de voz local. Nunca se sube a servidores.",
+    "guideMarkKey": "Marcar",
+    "guideMarkBody": "Pulsa MARCA al grabar o reproducir para fijar un tiempo y saltar a él después.",
+    "guidePlayKey": "Reproducción",
+    "guidePlayBody": "Reproduce a 0.75×, 1× o 1.25×. Arrastra la barra para buscar.",
+    "guideSaveKey": "Guardar",
+    "guideSaveBody": "El navegador no guarda la grabación de forma permanente. Exporta WAV o WebM antes de salir.",
+    "guideLimitKey": "Límites",
+    "guideLimitBody": "Requiere HTTPS (o localhost) y permiso de micrófono. Bloquear la pantalla puede pausar la grabación.",
+    "moreApps": "Ver más apps de TaiOne ↗",
+    "moreAppsAria": "Ver más apps de TaiOne (se abre en otra pestaña)",
+    "ariaRec": "Grabar",
+    "ariaPlay": "Reproducir",
+    "ariaPause": "Pausar",
+    "ariaStop": "Detener",
+    "ariaMark": "Marcar tiempo",
+    "ariaClear": "Borrar grabación",
+    "ariaTimeline": "Posición de la cinta",
+    "ariaDeleteMark": "Eliminar marca"
+  },
+  "pt": {
+    "name": "Português",
+    "appName": "Gravador de fita",
+    "unexpectedError": "Ocorreu um erro inesperado.",
+    "reloadApp": "Recarregar",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "statusReady": "PRONTO",
+    "statusRec": "REC",
+    "statusPlay": "PLAY",
+    "statusPause": "PAUSA",
+    "noticeIdle": "Apenas memória local · Sem envio. Baixe o áudio para guardar.",
+    "noticeRecording": "Gravando localmente… Toque em MARCA para fixar tempos.",
+    "noticeSaved": "Mantido apenas na memória — baixe WAV ou WebM antes de fechar.",
+    "noticeDemo": "Fita demo carregada. Teste velocidade, marcas e exportação WAV.",
+    "noticeMicDenied": "Microfone negado ou indisponível. Carregue uma demo em Ajuda (?).",
+    "noticeMicUnsupported": "Gravar exige HTTPS ou localhost. Teste a demo em Ajuda (?).",
+    "noticeExported": "Baixado {file}. Guarde no seu dispositivo.",
+    "noticeCleared": "Fita limpa.",
+    "noticeWavError": "Conversão WAV indisponível; baixe o áudio original.",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "PARAR",
+    "keyMark": "MARCA",
+    "keyClear": "LIMP.",
+    "exportWav": "WAV",
+    "marksTitle": "Marcas",
+    "copyMarks": "Copiar",
+    "marksEmpty": "Sem marcas ainda. Pressione MARCA ao gravar ou ouvir.",
+    "copied": "Copiado.",
+    "markAdded": "Marca #{n} em {t}.",
+    "shareApp": "Compartilhar Gravador de fita",
+    "shareCopied": "Link copiado.",
+    "shareTitle": "Gravador de fita",
+    "shareText": "Gravador de voz estilo fita cassete, offline e sem envios.",
+    "prefsTitle": "Preferências",
+    "keySoundLabel": "Clique mecânico das teclas",
+    "demoLabel": "Testar sem microfone",
+    "loadDemo": "Carregar demo",
+    "cancel": "Cancelar",
+    "saveFirst": "Baixar WAV",
+    "confirmOverwriteTitle": "Substituir gravação atual?",
+    "confirmOverwriteBody": "Seu áudio está apenas na memória e será perdido ao iniciar outra tomada.",
+    "confirmOverwriteAction": "Nova tomada",
+    "confirmClearTitle": "Limpar gravação atual?",
+    "confirmClearBody": "Remove o áudio e todas as marcas da memória. Baixe antes se precisar.",
+    "confirmClearAction": "Limpar",
+    "guideRecKey": "Gravar",
+    "guideRecBody": "Toque em REC para gravar um memorando local. Nada é enviado para a nuvem.",
+    "guideMarkKey": "Marcar",
+    "guideMarkBody": "Use MARCA ao gravar ou reproduzir para criar um marcador e pular direto para lá.",
+    "guidePlayKey": "Reprodução",
+    "guidePlayBody": "Ouça em 0.75×, 1× ou 1.25×. Arraste a barra para posicionar.",
+    "guideSaveKey": "Salvar",
+    "guideSaveBody": "O navegador não armazena o áudio permanentemente. Baixe WAV ou WebM antes de sair.",
+    "guideLimitKey": "Limites",
+    "guideLimitBody": "O microfone exige HTTPS (ou localhost). Bloquear a tela pode pausar a gravação.",
+    "moreApps": "Ver mais apps da TaiOne ↗",
+    "moreAppsAria": "Ver mais apps da TaiOne (abre em nova aba)",
+    "ariaRec": "Gravar",
+    "ariaPlay": "Reproduzir",
+    "ariaPause": "Pausar",
+    "ariaStop": "Parar",
+    "ariaMark": "Marcar tempo",
+    "ariaClear": "Limpar gravação",
+    "ariaTimeline": "Posição da fita",
+    "ariaDeleteMark": "Remover marca"
+  },
+  "fr": {
+    "name": "Français",
+    "appName": "Magnétophone de poche",
+    "unexpectedError": "Une erreur inattendue s’est produite.",
+    "reloadApp": "Recharger",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "statusReady": "PRÊT",
+    "statusRec": "REC",
+    "statusPlay": "LECT.",
+    "statusPause": "PAUSE",
+    "noticeIdle": "Mémoire locale uniquement · Aucun envoi. Téléchargez pour conserver.",
+    "noticeRecording": "Enregistrement local… Appuyez sur REP. pour marquer.",
+    "noticeSaved": "En mémoire uniquement — téléchargez WAV ou WebM avant de fermer.",
+    "noticeDemo": "Cassette démo chargée. Testez vitesse, repères et export WAV.",
+    "noticeMicDenied": "Micro refusé ou indisponible. Chargez la démo dans Aide (?).",
+    "noticeMicUnsupported": "HTTPS ou localhost requis pour enregistrer. Démo disponible dans Aide (?).",
+    "noticeExported": "{file} téléchargé.",
+    "noticeCleared": "Cassette effacée.",
+    "noticeWavError": "Conversion WAV indisponible ; téléchargez l’audio d’origine.",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "REP.",
+    "keyClear": "EFF.",
+    "exportWav": "WAV",
+    "marksTitle": "Repères",
+    "copyMarks": "Copier",
+    "marksEmpty": "Aucun repère. Appuyez sur REP. pendant la lecture ou la prise.",
+    "copied": "Copié.",
+    "markAdded": "Repère #{n} à {t}.",
+    "shareApp": "Partager Magnétophone",
+    "shareCopied": "Lien copié.",
+    "shareTitle": "Magnétophone de poche",
+    "shareText": "Dictaphone cassette hors ligne, sans aucun envoi.",
+    "prefsTitle": "Préférences",
+    "keySoundLabel": "Clic mécanique des touches",
+    "demoLabel": "Tester sans micro",
+    "loadDemo": "Charger démo",
+    "cancel": "Annuler",
+    "saveFirst": "Exporter WAV",
+    "confirmOverwriteTitle": "Remplacer la prise actuelle ?",
+    "confirmOverwriteBody": "L’audio n’est qu’en mémoire et sera perdu si vous recommencez.",
+    "confirmOverwriteAction": "Nouvelle prise",
+    "confirmClearTitle": "Effacer la prise actuelle ?",
+    "confirmClearBody": "Supprime l’audio et les repères de la mémoire. Téléchargez avant si nécessaire.",
+    "confirmClearAction": "Effacer",
+    "guideRecKey": "Enregistrer",
+    "guideRecBody": "Appuyez sur REC pour capturer un mémo local. Rien n’est envoyé en ligne.",
+    "guideMarkKey": "Repérer",
+    "guideMarkBody": "Appuyez sur REP. pour poser un marqueur temporel et y revenir d’un geste.",
+    "guidePlayKey": "Lecture",
+    "guidePlayBody": "Écoutez à 0.75×, 1× ou 1.25×. Touchez ou glissez la barre pour naviguer.",
+    "guideSaveKey": "Enregistrer",
+    "guideSaveBody": "Aucune sauvegarde durable dans le navigateur. Exportez en WAV ou WebM avant de quitter.",
+    "guideLimitKey": "Limites",
+    "guideLimitBody": "Le micro exige HTTPS (ou localhost). Verrouiller l’écran peut interrompre la prise.",
+    "moreApps": "Autres applis TaiOne ↗",
+    "moreAppsAria": "Autres applis TaiOne (nouvel onglet)",
+    "ariaRec": "Enregistrer",
+    "ariaPlay": "Lire",
+    "ariaPause": "Pause",
+    "ariaStop": "Arrêter",
+    "ariaMark": "Poser un repère",
+    "ariaClear": "Effacer le mémo",
+    "ariaTimeline": "Position de la bande",
+    "ariaDeleteMark": "Supprimer le repère"
+  },
+  "de": {
+    "name": "Deutsch",
+    "appName": "Kassettenrekorder",
+    "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten.",
+    "reloadApp": "Neu laden",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "statusReady": "BEREIT",
+    "statusRec": "REC",
+    "statusPlay": "PLAY",
+    "statusPause": "PAUSE",
+    "noticeIdle": "Nur lokal im Speicher · Kein Upload. Nachher herunterladen.",
+    "noticeRecording": "Lokale Aufnahme läuft… MARKE setzt Zeitmarken.",
+    "noticeSaved": "Nur im Speicher — vor dem Schließen WAV oder WebM herunterladen.",
+    "noticeDemo": "Demoband geladen. Tempo, Marken und WAV-Export testen.",
+    "noticeMicDenied": "Mikrofon gesperrt oder fehlt. Demo in der Hilfe (?) laden.",
+    "noticeMicUnsupported": "Aufnahme benötigt HTTPS oder localhost. Demo in der Hilfe (?) testen.",
+    "noticeExported": "{file} heruntergeladen.",
+    "noticeCleared": "Band geleert.",
+    "noticeWavError": "WAV-Konvertierung nicht möglich; bitte Originaldatei laden.",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "MARKE",
+    "keyClear": "LEER.",
+    "exportWav": "WAV",
+    "marksTitle": "Marken",
+    "copyMarks": "Kopieren",
+    "marksEmpty": "Noch keine Marken. Beim Aufnehmen oder Abspielen MARKE drücken.",
+    "copied": "Kopiert.",
+    "markAdded": "Marke #{n} bei {t}.",
+    "shareApp": "Rekorder teilen",
+    "shareCopied": "Link kopiert.",
+    "shareTitle": "Kassettenrekorder",
+    "shareText": "Offline-Sprachnotizen im klassischen Kassettendesign. Kein Upload.",
+    "prefsTitle": "Einstellungen",
+    "keySoundLabel": "Mechanisches Tastenklicken",
+    "demoLabel": "Ohne Mikrofon testen",
+    "loadDemo": "Demo laden",
+    "cancel": "Abbrechen",
+    "saveFirst": "WAV laden",
+    "confirmOverwriteTitle": "Aktuelle Aufnahme ersetzen?",
+    "confirmOverwriteBody": "Die Aufnahme liegt nur im Speicher und geht bei einer neuen Aufnahme verloren.",
+    "confirmOverwriteAction": "Neu aufnehmen",
+    "confirmClearTitle": "Aufnahme wirklich löschen?",
+    "confirmClearBody": "Entfernt Audio und alle Marken aus dem Speicher. Bei Bedarf vorher laden.",
+    "confirmClearAction": "Löschen",
+    "guideRecKey": "Aufnehmen",
+    "guideRecBody": "REC startet eine lokale Sprachnotiz. Es werden keine Audiodaten hochgeladen.",
+    "guideMarkKey": "Marken",
+    "guideMarkBody": "MARKE setzt beim Aufnehmen oder Hören Zeitpunkte zum direkten Zurückspringen.",
+    "guidePlayKey": "Wiedergabe",
+    "guidePlayBody": "Mit 0.75×, 1× oder 1.25× abhören. Leiste klicken oder ziehen zum Spulen.",
+    "guideSaveKey": "Sichern",
+    "guideSaveBody": "Keine dauerhafte Speicherung im Browser. Vor dem Schließen WAV oder WebM exportieren.",
+    "guideLimitKey": "Hinweise",
+    "guideLimitBody": "Mikrofon braucht HTTPS (oder localhost). Sperren des Bildschirms kann stoppen.",
+    "moreApps": "Weitere TaiOne-Apps ↗",
+    "moreAppsAria": "Weitere TaiOne-Apps (neuer Tab)",
+    "ariaRec": "Aufnehmen",
+    "ariaPlay": "Abspielen",
+    "ariaPause": "Pause",
+    "ariaStop": "Stoppen",
+    "ariaMark": "Zeitmarke setzen",
+    "ariaClear": "Aufnahme leeren",
+    "ariaTimeline": "Bandposition",
+    "ariaDeleteMark": "Marke entfernen"
+  },
+  "it": {
+    "name": "Italiano",
+    "appName": "Registratore a nastro",
+    "unexpectedError": "Si è verificato un errore imprevisto.",
+    "reloadApp": "Ricarica",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "statusReady": "PRONTO",
+    "statusRec": "REC",
+    "statusPlay": "PLAY",
+    "statusPause": "PAUSA",
+    "noticeIdle": "Solo memoria locale · Zero upload. Scarica per salvare.",
+    "noticeRecording": "Registrazione locale… Premi SEGNA per i segnalibri.",
+    "noticeSaved": "Solo in memoria — scarica WAV o WebM prima di chiudere.",
+    "noticeDemo": "Nastro demo caricato. Prova velocità, segni ed esportazione WAV.",
+    "noticeMicDenied": "Microfono negato o assente. Carica la demo dalla Guida (?).",
+    "noticeMicUnsupported": "Servono HTTPS o localhost per registrare. Prova la demo nella Guida (?).",
+    "noticeExported": "Scaricato {file}.",
+    "noticeCleared": "Nastro svuotato.",
+    "noticeWavError": "Conversione WAV non disponibile; scarica l’audio originale.",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "SEGNA",
+    "keyClear": "CANC.",
+    "exportWav": "WAV",
+    "marksTitle": "Segnalibri",
+    "copyMarks": "Copia",
+    "marksEmpty": "Nessun segnalibro. Premi SEGNA registrando o ascoltando.",
+    "copied": "Copiato.",
+    "markAdded": "Segno #{n} a {t}.",
+    "shareApp": "Condividi Registratore",
+    "shareCopied": "Link copiato.",
+    "shareTitle": "Registratore a nastro",
+    "shareText": "Registratore vocale a cassetta offline, senza upload.",
+    "prefsTitle": "Preferenze",
+    "keySoundLabel": "Clic meccanico tasti",
+    "demoLabel": "Prova senza microfono",
+    "loadDemo": "Carica demo",
+    "cancel": "Annulla",
+    "saveFirst": "Scarica WAV",
+    "confirmOverwriteTitle": "Sostituire la registrazione?",
+    "confirmOverwriteBody": "L’audio è solo in memoria e andrà perso iniziando una nuova traccia.",
+    "confirmOverwriteAction": "Nuova traccia",
+    "confirmClearTitle": "Svuotare la registrazione?",
+    "confirmClearBody": "Elimina l’audio e tutti i segni dalla memoria. Scarica prima se serve.",
+    "confirmClearAction": "Svuota",
+    "guideRecKey": "Registra",
+    "guideRecBody": "Premi REC per una nota vocale locale. Nessun file viene caricato online.",
+    "guideMarkKey": "Segna",
+    "guideMarkBody": "Premi SEGNA durante registrazione o ascolto per tornare subito a quel punto.",
+    "guidePlayKey": "Ascolto",
+    "guidePlayBody": "Ascolta a 0.75×, 1× o 1.25×. Trascina la barra per cercare.",
+    "guideSaveKey": "Salva",
+    "guideSaveBody": "Il browser non conserva l’audio a lungo. Esporta WAV o WebM prima di uscire.",
+    "guideLimitKey": "Limiti",
+    "guideLimitBody": "Il microfono richiede HTTPS (o localhost). Bloccare lo schermo può mettere in pausa.",
+    "moreApps": "Altre app TaiOne ↗",
+    "moreAppsAria": "Altre app TaiOne (nuova scheda)",
+    "ariaRec": "Registra",
+    "ariaPlay": "Riproduci",
+    "ariaPause": "Pausa",
+    "ariaStop": "Ferma",
+    "ariaMark": "Aggiungi segnalibro",
+    "ariaClear": "Svuota traccia",
+    "ariaTimeline": "Posizione nastro",
+    "ariaDeleteMark": "Rimuovi segnalibro"
+  },
+  "ru": {
+    "name": "Русский",
+    "appName": "Кассетный диктофон",
+    "unexpectedError": "Произошла непредвиденная ошибка.",
+    "reloadApp": "Перезагрузить",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "statusReady": "ГОТОВО",
+    "statusRec": "ЗАП.",
+    "statusPlay": "ВОСП.",
+    "statusPause": "ПАУЗА",
+    "noticeIdle": "Только память устройства · Без загрузок. Скачайте файл после записи.",
+    "noticeRecording": "Идёт запись… Нажимайте МЕТКА для закладок времени.",
+    "noticeSaved": "Аудио только в памяти — скачайте WAV или WebM перед закрытием.",
+    "noticeDemo": "Загружена демо-кассета. Проверьте скорость, метки и экспорт WAV.",
+    "noticeMicDenied": "Нет доступа к микрофону. Загрузите демо в Справке (?).",
+    "noticeMicUnsupported": "Для записи нужен HTTPS или localhost. Откройте демо в Справке (?).",
+    "noticeExported": "Скачано: {file}.",
+    "noticeCleared": "Кассета очищена.",
+    "noticeWavError": "WAV недоступен; скачайте исходный аудиофайл.",
+    "keyRec": "ЗАП.",
+    "keyPlay": "ПУСК",
+    "keyStop": "СТОП",
+    "keyMark": "МЕТКА",
+    "keyClear": "СБРОС",
+    "exportWav": "WAV",
+    "marksTitle": "Метки",
+    "copyMarks": "Копия",
+    "marksEmpty": "Меток пока нет. Нажимайте МЕТКА при записи или воспроизведении.",
+    "copied": "Скопировано.",
+    "markAdded": "Метка #{n}: {t}.",
+    "shareApp": "Поделиться диктофоном",
+    "shareCopied": "Ссылка скопирована.",
+    "shareTitle": "Кассетный диктофон",
+    "shareText": "Офлайн-диктофон в стиле кассеты. Без отправки данных.",
+    "prefsTitle": "Настройки",
+    "keySoundLabel": "Щелчок механических клавиш",
+    "demoLabel": "Проверка без микрофона",
+    "loadDemo": "Демо",
+    "cancel": "Отмена",
+    "saveFirst": "Скачать WAV",
+    "confirmOverwriteTitle": "Заменить текущую запись?",
+    "confirmOverwriteBody": "Запись хранится только в памяти и пропадёт при начале новой.",
+    "confirmOverwriteAction": "Новая запись",
+    "confirmClearTitle": "Очистить текущую запись?",
+    "confirmClearBody": "Аудио и все метки будут удалены из памяти. Сначала скачайте, если нужно.",
+    "confirmClearAction": "Очистить",
+    "guideRecKey": "Запись",
+    "guideRecBody": "Нажмите ЗАП. для локальной голосовой заметки. Звук никуда не отправляется.",
+    "guideMarkKey": "Метки",
+    "guideMarkBody": "Нажимайте МЕТКА, чтобы ставить отметки времени и переходить к ним одним нажатием.",
+    "guidePlayKey": "Скорость",
+    "guidePlayBody": "Слушайте на 0.75×, 1× или 1.25×. Перематывайте по шкале.",
+    "guideSaveKey": "Сохранение",
+    "guideSaveBody": "Браузер не хранит запись постоянно. Скачайте WAV или WebM перед выходом.",
+    "guideLimitKey": "Ограничения",
+    "guideLimitBody": "Микрофон работает по HTTPS (или localhost). Блокировка экрана может остановить запись.",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "moreAppsAria": "Другие приложения TaiOne (новая вкладка)",
+    "ariaRec": "Запись",
+    "ariaPlay": "Воспроизвести",
+    "ariaPause": "Пауза",
+    "ariaStop": "Остановить",
+    "ariaMark": "Добавить метку",
+    "ariaClear": "Очистить запись",
+    "ariaTimeline": "Позиция ленты",
+    "ariaDeleteMark": "Удалить метку"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appName": "Kaset kaydedici",
+    "unexpectedError": "Beklenmeyen bir hata oluştu.",
+    "reloadApp": "Yenile",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "statusReady": "HAZIR",
+    "statusRec": "KAYIT",
+    "statusPlay": "OYNAT",
+    "statusPause": "DURAK",
+    "noticeIdle": "Yalnızca bellek · Yükleme yok. Bitince dosyayı indirin.",
+    "noticeRecording": "Yerel kayıt sürüyor… Zaman için İM tuşuna basın.",
+    "noticeSaved": "Yalnızca bellekte — kapatmadan WAV veya WebM indirin.",
+    "noticeDemo": "Demo kaset yüklendi. Hız, imler ve WAV dışa aktarmayı deneyin.",
+    "noticeMicDenied": "Mikrofon izni yok. Yardım (?) içinden demo yükleyin.",
+    "noticeMicUnsupported": "Kayıt için HTTPS veya localhost gerekir. Yardım (?) demosunu deneyin.",
+    "noticeExported": "{file} indirildi.",
+    "noticeCleared": "Kaset temizlendi.",
+    "noticeWavError": "WAV dönüştürülemedi; ham ses dosyasını indirin.",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "İM",
+    "keyClear": "TEM.",
+    "exportWav": "WAV",
+    "marksTitle": "İmler",
+    "copyMarks": "Kopyala",
+    "marksEmpty": "Henüz im yok. Kayıt veya oynatırken İM tuşuna basın.",
+    "copied": "Kopyalandı.",
+    "markAdded": "İm #{n} ({t}).",
+    "shareApp": "Kaset kaydediciyi paylaş",
+    "shareCopied": "Bağlantı kopyalandı.",
+    "shareTitle": "Kaset kaydedici",
+    "shareText": "Çevrimdışı, yüklemesiz kaset tarzı sesli not kaydedici.",
+    "prefsTitle": "Tercihler",
+    "keySoundLabel": "Mekanik tuş sesi",
+    "demoLabel": "Mikrofonsuz dene",
+    "loadDemo": "Demo yükle",
+    "cancel": "İptal",
+    "saveFirst": "WAV indir",
+    "confirmOverwriteTitle": "Kayıt değiştirilsin mi?",
+    "confirmOverwriteBody": "Ses yalnızca bellekte tutulur ve yeni kayıtta silinir.",
+    "confirmOverwriteAction": "Yeni kayıt",
+    "confirmClearTitle": "Kayıt silinsin mi?",
+    "confirmClearBody": "Ses ve tüm imler bellekten kaldırılır. Gerekirse önce indirin.",
+    "confirmClearAction": "Temizle",
+    "guideRecKey": "Kayıt",
+    "guideRecBody": "REC ile tek bir yerel sesli not alın. Hiçbir veri yüklenmez.",
+    "guideMarkKey": "İm",
+    "guideMarkBody": "Kayıt veya oynatırken İM ile zaman işareti ekleyin ve dokunarak atlayın.",
+    "guidePlayKey": "Hız",
+    "guidePlayBody": "0.75×, 1× veya 1.25× hızda dinleyin. Çubukla ileri geri sarın.",
+    "guideSaveKey": "Sakla",
+    "guideSaveBody": "Tarayıcı kaydı kalıcı tutmaz. Çıkmadan önce WAV veya WebM indirin.",
+    "guideLimitKey": "Sınırlar",
+    "guideLimitBody": "Mikrofon için HTTPS (veya localhost) gerekir. Ekran kilidi kaydı durdurabilir.",
+    "moreApps": "Diğer TaiOne uygulamaları ↗",
+    "moreAppsAria": "Diğer TaiOne uygulamaları (yeni sekme)",
+    "ariaRec": "Kaydet",
+    "ariaPlay": "Oynat",
+    "ariaPause": "Duraklat",
+    "ariaStop": "Durdur",
+    "ariaMark": "Zaman işareti ekle",
+    "ariaClear": "Kaydı temizle",
+    "ariaTimeline": "Kaset konumu",
+    "ariaDeleteMark": "İşareti sil"
+  },
+  "ar": {
+    "name": "العربية",
+    "appName": "مسجل شريط الجيب",
+    "unexpectedError": "حدث خطأ غير متوقع.",
+    "reloadApp": "إعادة تحميل",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "statusReady": "جاهز",
+    "statusRec": "تسجيل",
+    "statusPlay": "تشغيل",
+    "statusPause": "إيقاف",
+    "noticeIdle": "في الذاكرة فقط · دون رفع. نزّل الملف لحفظه.",
+    "noticeRecording": "تسجيل محلي جارٍ… اضغط علامة لإضافة توقيت.",
+    "noticeSaved": "محفوظ مؤقتًا في الذاكرة — نزّل WAV أو WebM قبل الإغلاق.",
+    "noticeDemo": "تم تحميل الشريط التجريبي. جرّب السرعة والعلامات وتنزيل WAV.",
+    "noticeMicDenied": "تم رفض الميكروفون أو غير متاح. حمّل التجربة من المساعدة (?).",
+    "noticeMicUnsupported": "التسجيل يحتاج HTTPS أو localhost. جرّب الشريط التجريبي من (?).",
+    "noticeExported": "تم تنزيل {file}.",
+    "noticeCleared": "تم مسح الشريط.",
+    "noticeWavError": "تحويل WAV غير متاح؛ نزّل الملف الصوتي الأصلي.",
+    "keyRec": "تسجيل",
+    "keyPlay": "تشغيل",
+    "keyStop": "إيقاف",
+    "keyMark": "علامة",
+    "keyClear": "مسح",
+    "exportWav": "WAV",
+    "marksTitle": "العلامات",
+    "copyMarks": "نسخ",
+    "marksEmpty": "لا توجد علامات بعد. اضغط علامة أثناء التسجيل أو التشغيل.",
+    "copied": "تم النسخ.",
+    "markAdded": "علامة #{n} عند {t}.",
+    "shareApp": "مشاركة مسجل الشريط",
+    "shareCopied": "تم نسخ الرابط.",
+    "shareTitle": "مسجل شريط الجيب",
+    "shareText": "مسجل ملاحظات صوتية بطابع كاسيت يعمل دون اتصال ودون رفع.",
+    "prefsTitle": "التفضيلات",
+    "keySoundLabel": "صوت النقر الميكانيكي",
+    "demoLabel": "تجربة دون ميكروفون",
+    "loadDemo": "تحميل تجربة",
+    "cancel": "إلغاء",
+    "saveFirst": "تنزيل WAV",
+    "confirmOverwriteTitle": "استبدال التسجيل الحالي؟",
+    "confirmOverwriteBody": "الصوت محفوظ في الذاكرة فقط وسيُفقد عند بدء تسجيل جديد.",
+    "confirmOverwriteAction": "تسجيل جديد",
+    "confirmClearTitle": "مسح التسجيل الحالي؟",
+    "confirmClearBody": "سيُحذف الصوت وجميع العلامات من الذاكرة. نزّل نسخة أولًا إذا أردت.",
+    "confirmClearAction": "مسح",
+    "guideRecKey": "التسجيل",
+    "guideRecBody": "اضغط تسجيل لالتقاط مذكرة صوتية محلية دون رفعها لأي خادم.",
+    "guideMarkKey": "العلامات",
+    "guideMarkBody": "أضف علامة زمنية أثناء التسجيل أو الاستماع للرجوع إليها مباشرة.",
+    "guidePlayKey": "السرعة",
+    "guidePlayBody": "استمع بسرعة 0.75× أو 1× أو 1.25×. اسحب الشريط للتقديم.",
+    "guideSaveKey": "الحفظ",
+    "guideSaveBody": "لا يحتفظ المتصفح بالتسجيل طويلًا. نزّل WAV أو WebM قبل المغادرة.",
+    "guideLimitKey": "القيود",
+    "guideLimitBody": "يحتاج الميكروفون إلى HTTPS (أو localhost). قفل الشاشة قد يوقف التسجيل.",
+    "moreApps": "استكشف تطبيقات TaiOne ↗",
+    "moreAppsAria": "استكشف تطبيقات TaiOne (تبويب جديد)",
+    "ariaRec": "تسجيل",
+    "ariaPlay": "تشغيل",
+    "ariaPause": "إيقاف مؤقت",
+    "ariaStop": "إيقاف",
+    "ariaMark": "إضافة علامة زمنية",
+    "ariaClear": "مسح التسجيل",
+    "ariaTimeline": "موضع الشريط",
+    "ariaDeleteMark": "حذف العلامة"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appName": "पॉकेट टेप रिकॉर्डर",
+    "unexpectedError": "एक अनपेक्षित त्रुटि हुई।",
+    "reloadApp": "फिर लोड करें",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "statusReady": "तैयार",
+    "statusRec": "रिकॉर्ड",
+    "statusPlay": "चलाएँ",
+    "statusPause": "रोकें",
+    "noticeIdle": "केवल मेमोरी में · कोई अपलोड नहीं। सहेजने के लिए डाउनलोड करें।",
+    "noticeRecording": "स्थानीय रिकॉर्डिंग जारी… समय चिह्न के लिए मार्क दबाएँ।",
+    "noticeSaved": "केवल मेमोरी में है — बंद करने से पहले WAV या WebM डाउनलोड करें।",
+    "noticeDemo": "डेमो टेप लोड हुआ। गति, मार्क और WAV निर्यात आज़माएँ।",
+    "noticeMicDenied": "माइक्रोफ़ोन उपलब्ध नहीं। सहायता (?) से डेमो लोड करें।",
+    "noticeMicUnsupported": "रिकॉर्डिंग हेतु HTTPS या localhost चाहिए। सहायता (?) में डेमो देखें।",
+    "noticeExported": "{file} डाउनलोड हुआ।",
+    "noticeCleared": "टेप साफ़ किया गया।",
+    "noticeWavError": "WAV रूपांतरण उपलब्ध नहीं; मूल ऑडियो डाउनलोड करें।",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "मार्क",
+    "keyClear": "साफ़",
+    "exportWav": "WAV",
+    "marksTitle": "मार्क",
+    "copyMarks": "कॉपी",
+    "marksEmpty": "अभी कोई मार्क नहीं। रिकॉर्डिंग या प्ले के दौरान मार्क दबाएँ।",
+    "copied": "कॉपी किया गया।",
+    "markAdded": "मार्क #{n} ({t}) जुड़ा।",
+    "shareApp": "पॉकेट टेप साझा करें",
+    "shareCopied": "लिंक कॉपी किया गया।",
+    "shareTitle": "पॉकेट टेप रिकॉर्डर",
+    "shareText": "ऑफ़लाइन कैसेट शैली वॉइस मेमो रिकॉर्डर। कोई अपलोड नहीं।",
+    "prefsTitle": "प्राथमिकताएँ",
+    "keySoundLabel": "मैकेनिकल बटन क्लिक ध्वनि",
+    "demoLabel": "माइक के बिना परीक्षण",
+    "loadDemo": "डेमो लोड",
+    "cancel": "रद्द करें",
+    "saveFirst": "WAV डाउनलोड",
+    "confirmOverwriteTitle": "मौजूदा रिकॉर्डिंग बदलें?",
+    "confirmOverwriteBody": "ऑडियो केवल मेमोरी में है और नई रिकॉर्डिंग पर हट जाएगा।",
+    "confirmOverwriteAction": "नई रिकॉर्डिंग",
+    "confirmClearTitle": "रिकॉर्डिंग साफ़ करें?",
+    "confirmClearBody": "इससे ऑडियो और सभी मार्क मेमोरी से हट जाएँगे। ज़रूरत हो तो पहले डाउनलोड करें।",
+    "confirmClearAction": "साफ़ करें",
+    "guideRecKey": "रिकॉर्ड",
+    "guideRecBody": "REC दबाकर एकल स्थानीय वॉइस मेमो बनाएँ। कोई डेटा अपलोड नहीं होता।",
+    "guideMarkKey": "मार्क",
+    "guideMarkBody": "रिकॉर्डिंग या प्लेबैक में समय मार्क लगाएँ और टैप कर सीधे वहाँ जाएँ।",
+    "guidePlayKey": "गति",
+    "guidePlayBody": "0.75×, 1× या 1.25× गति पर सुनें और बार खींचकर आगे-पीछे जाएँ।",
+    "guideSaveKey": "सहेजना",
+    "guideSaveBody": "ब्राउज़र रिकॉर्डिंग को स्थायी नहीं रखता। बंद करने से पहले WAV या WebM डाउनलोड करें।",
+    "guideLimitKey": "सीमाएँ",
+    "guideLimitBody": "माइक्रोफ़ोन हेतु HTTPS (या localhost) चाहिए। स्क्रीन लॉक होने पर रिकॉर्डिंग रुक सकती है।",
+    "moreApps": "TaiOne के अन्य ऐप देखें ↗",
+    "moreAppsAria": "TaiOne के अन्य ऐप देखें (नए टैब में)",
+    "ariaRec": "रिकॉर्ड करें",
+    "ariaPlay": "चलाएँ",
+    "ariaPause": "रोकें",
+    "ariaStop": "बंद करें",
+    "ariaMark": "समय मार्क लगाएँ",
+    "ariaClear": "रिकॉर्डिंग साफ़ करें",
+    "ariaTimeline": "टेप स्थिति",
+    "ariaDeleteMark": "मार्क हटाएँ"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appName": "পকেট টেপ রেকর্ডার",
+    "unexpectedError": "একটি অপ্রত্যাশিত ত্রুটি হয়েছে।",
+    "reloadApp": "রিলোড করুন",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "statusReady": "প্রস্তুত",
+    "statusRec": "রেকর্ড",
+    "statusPlay": "চালান",
+    "statusPause": "বিরতি",
+    "noticeIdle": "শুধু মেমরিতে · আপলোড নেই। রাখতে ফাইল ডাউনলোড করুন।",
+    "noticeRecording": "স্থানীয় রেকর্ড চলছে… সময় চিহ্নে মার্ক চাপুন।",
+    "noticeSaved": "শুধু মেমরিতে আছে — বন্ধ করার আগে WAV বা WebM ডাউনলোড করুন।",
+    "noticeDemo": "ডেমো টেপ লোড হয়েছে। গতি, মার্ক ও WAV এক্সপোর্ট পরীক্ষা করুন।",
+    "noticeMicDenied": "মাইক্রোফোন অনুমতি নেই। সহায়তা (?) থেকে ডেমো খুলুন।",
+    "noticeMicUnsupported": "রেকর্ডে HTTPS বা localhost লাগে। সহায়তা (?) থেকে ডেমো দেখুন।",
+    "noticeExported": "{file} ডাউনলোড হয়েছে।",
+    "noticeCleared": "টেপ খালি হয়েছে।",
+    "noticeWavError": "WAV রূপান্তর সম্ভব নয়; মূল অডিও ডাউনলোড করুন।",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "মার্ক",
+    "keyClear": "মুছুন",
+    "exportWav": "WAV",
+    "marksTitle": "মার্ক",
+    "copyMarks": "কপি",
+    "marksEmpty": "কোনো মার্ক নেই। রেকর্ড বা প্লে করার সময় মার্ক চাপুন।",
+    "copied": "কপি হয়েছে।",
+    "markAdded": "মার্ক #{n} ({t}) যুক্ত।",
+    "shareApp": "পকেট টেপ শেয়ার করুন",
+    "shareCopied": "লিঙ্ক কপি হয়েছে।",
+    "shareTitle": "পকেট টেপ রেকর্ডার",
+    "shareText": "অফলাইন ক্যাসেট ধাঁচের ভয়েস মেমো রেকর্ডার। আপলোড নেই।",
+    "prefsTitle": "পছন্দ",
+    "keySoundLabel": "মেকানিক্যাল বাটন ক্লিক শব্দ",
+    "demoLabel": "মাইক ছাড়া পরীক্ষা",
+    "loadDemo": "ডেমো লোড",
+    "cancel": "বাতিল",
+    "saveFirst": "WAV ডাউনলোড",
+    "confirmOverwriteTitle": "বর্তমান রেকর্ড প্রতিস্থাপন করবেন?",
+    "confirmOverwriteBody": "অডিও শুধু মেমরিতে আছে এবং নতুন রেকর্ডে মুছে যাবে।",
+    "confirmOverwriteAction": "নতুন রেকর্ড",
+    "confirmClearTitle": "রেকর্ড মুছবেন?",
+    "confirmClearBody": "অডিও ও সব মার্ক মেমরি থেকে মুছে যাবে। লাগলে আগে ডাউনলোড করুন।",
+    "confirmClearAction": "মুছুন",
+    "guideRecKey": "রেকর্ড",
+    "guideRecBody": "REC চেপে স্থানীয় ভয়েস মেমো ধরুন। কোনো অডিও আপলোড হয় না।",
+    "guideMarkKey": "মার্ক",
+    "guideMarkBody": "রেকর্ড বা শোনার সময় মার্ক দিয়ে সরাসরি সেই সময়ে ফিরুন।",
+    "guidePlayKey": "গতি",
+    "guidePlayBody": "0.75×, 1× বা 1.25× গতিতে শুনুন এবং বার টেনে এগিয়ে-পিছিয়ে যান।",
+    "guideSaveKey": "সংরক্ষণ",
+    "guideSaveBody": "ব্রাউজার স্থায়ীভাবে রাখে না। বেরোনোর আগে WAV বা WebM ডাউনলোড করুন।",
+    "guideLimitKey": "সীমাবদ্ধতা",
+    "guideLimitBody": "মাইকের জন্য HTTPS (বা localhost) দরকার। স্ক্রিন লক হলে রেকর্ড থামতে পারে।",
+    "moreApps": "TaiOne-এর আরও অ্যাপ ↗",
+    "moreAppsAria": "TaiOne-এর আরও অ্যাপ (নতুন ট্যাবে খুলবে)",
+    "ariaRec": "রেকর্ড করুন",
+    "ariaPlay": "চালান",
+    "ariaPause": "বিরতি",
+    "ariaStop": "থামান",
+    "ariaMark": "সময় মার্ক দিন",
+    "ariaClear": "রেকর্ড মুছুন",
+    "ariaTimeline": "টেপের অবস্থান",
+    "ariaDeleteMark": "মার্ক সরান"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appName": "Perekam kaset",
+    "unexpectedError": "Terjadi kesalahan tak terduga.",
+    "reloadApp": "Muat ulang",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "statusReady": "SIAP",
+    "statusRec": "REKAM",
+    "statusPlay": "PUTAR",
+    "statusPause": "JEDA",
+    "noticeIdle": "Hanya memori lokal · Tanpa unggah. Unduh untuk menyimpan.",
+    "noticeRecording": "Merekam lokal… Tekan TANDA untuk penanda waktu.",
+    "noticeSaved": "Hanya di memori — unduh WAV atau WebM sebelum menutup.",
+    "noticeDemo": "Pita demo dimuat. Coba kecepatan, tanda, dan ekspor WAV.",
+    "noticeMicDenied": "Mikrofon ditolak atau tidak ada. Muat demo di Bantuan (?).",
+    "noticeMicUnsupported": "Merekam butuh HTTPS atau localhost. Coba demo di Bantuan (?).",
+    "noticeExported": "{file} diunduh.",
+    "noticeCleared": "Pita dibersihkan.",
+    "noticeWavError": "Konversi WAV gagal; unduh file audio asli.",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "TANDA",
+    "keyClear": "HAPUS",
+    "exportWav": "WAV",
+    "marksTitle": "Tanda",
+    "copyMarks": "Salin",
+    "marksEmpty": "Belum ada tanda. Tekan TANDA saat merekam atau memutar.",
+    "copied": "Disalin.",
+    "markAdded": "Tanda #{n} di {t}.",
+    "shareApp": "Bagikan Perekam kaset",
+    "shareCopied": "Tautan disalin.",
+    "shareTitle": "Perekam kaset",
+    "shareText": "Perekam memo suara gaya kaset luring tanpa unggahan.",
+    "prefsTitle": "Preferensi",
+    "keySoundLabel": "Suara klik tombol mekanis",
+    "demoLabel": "Uji tanpa mikrofon",
+    "loadDemo": "Muat demo",
+    "cancel": "Batal",
+    "saveFirst": "Unduh WAV",
+    "confirmOverwriteTitle": "Ganti rekaman saat ini?",
+    "confirmOverwriteBody": "Audio hanya di memori dan akan hilang saat merekam ulang.",
+    "confirmOverwriteAction": "Rekam baru",
+    "confirmClearTitle": "Hapus rekaman saat ini?",
+    "confirmClearBody": "Audio dan semua tanda akan dihapus. Unduh dulu bila perlu.",
+    "confirmClearAction": "Hapus",
+    "guideRecKey": "Rekam",
+    "guideRecBody": "Tekan REC untuk merekam memo lokal. Tidak ada data yang diunggah.",
+    "guideMarkKey": "Tanda",
+    "guideMarkBody": "Tekan TANDA saat merekam atau memutar untuk lompat balik dengan cepat.",
+    "guidePlayKey": "Putar",
+    "guidePlayBody": "Dengarkan di 0.75×, 1×, atau 1.25×. Geser bilah untuk mencari.",
+    "guideSaveKey": "Simpan",
+    "guideSaveBody": "Browser tidak menyimpan permanen. Unduh WAV atau WebM sebelum keluar.",
+    "guideLimitKey": "Batas",
+    "guideLimitBody": "Mikrofon butuh HTTPS (atau localhost). Layar terkunci bisa menjeda rekaman.",
+    "moreApps": "Aplikasi TaiOne lainnya ↗",
+    "moreAppsAria": "Aplikasi TaiOne lainnya (tab baru)",
+    "ariaRec": "Rekam",
+    "ariaPlay": "Putar",
+    "ariaPause": "Jeda",
+    "ariaStop": "Hentikan",
+    "ariaMark": "Tambah penanda waktu",
+    "ariaClear": "Hapus rekaman",
+    "ariaTimeline": "Posisi pita",
+    "ariaDeleteMark": "Hapus tanda"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appName": "Máy ghi âm băng",
+    "unexpectedError": "Đã xảy ra lỗi ngoài ý muốn.",
+    "reloadApp": "Tải lại",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "statusReady": "SẴN SÀNG",
+    "statusRec": "GHI",
+    "statusPlay": "PHÁT",
+    "statusPause": "TẠM DỪNG",
+    "noticeIdle": "Chỉ lưu tạm trong bộ nhớ · Không tải lên. Tải tệp để giữ lại.",
+    "noticeRecording": "Đang ghi âm cục bộ… Nhấn ĐÁNH để ghim mốc thời gian.",
+    "noticeSaved": "Chỉ ở trong bộ nhớ — tải WAV hoặc WebM trước khi đóng.",
+    "noticeDemo": "Đã tải băng mẫu. Thử tốc độ, dấu mốc và xuất WAV.",
+    "noticeMicDenied": "Không có quyền micro. Mở Hướng dẫn (?) để tải bản mẫu.",
+    "noticeMicUnsupported": "Cần HTTPS hoặc localhost để ghi âm. Thử bản mẫu ở (?).",
+    "noticeExported": "Đã tải {file}.",
+    "noticeCleared": "Đã xóa băng.",
+    "noticeWavError": "Không thể xuất WAV; hãy tải tệp âm thanh gốc.",
+    "keyRec": "GHI",
+    "keyPlay": "PHÁT",
+    "keyStop": "DỪNG",
+    "keyMark": "MỐC",
+    "keyClear": "XÓA",
+    "exportWav": "WAV",
+    "marksTitle": "Mốc",
+    "copyMarks": "Chép",
+    "marksEmpty": "Chưa có mốc. Nhấn MỐC khi ghi hoặc phát.",
+    "copied": "Đã sao chép.",
+    "markAdded": "Mốc #{n} tại {t}.",
+    "shareApp": "Chia sẻ Máy ghi âm băng",
+    "shareCopied": "Đã sao chép liên kết.",
+    "shareTitle": "Máy ghi âm băng",
+    "shareText": "Máy ghi âm ghi chú giọng nói kiểu băng cassette ngoại tuyến, không tải lên.",
+    "prefsTitle": "Tùy chọn",
+    "keySoundLabel": "Tiếng bấm phím cơ",
+    "demoLabel": "Thử không cần micro",
+    "loadDemo": "Tải mẫu",
+    "cancel": "Hủy",
+    "saveFirst": "Tải WAV",
+    "confirmOverwriteTitle": "Ghi đè bản ghi hiện tại?",
+    "confirmOverwriteBody": "Âm thanh chỉ lưu tạm trong bộ nhớ và sẽ mất nếu ghi mới.",
+    "confirmOverwriteAction": "Ghi mới",
+    "confirmClearTitle": "Xóa bản ghi hiện tại?",
+    "confirmClearBody": "Xóa âm thanh và mọi mốc khỏi bộ nhớ. Tải trước nếu cần.",
+    "confirmClearAction": "Xóa",
+    "guideRecKey": "Ghi âm",
+    "guideRecBody": "Nhấn GHI để thu ghi chú cục bộ. Không có dữ liệu nào bị tải lên.",
+    "guideMarkKey": "Đánh mốc",
+    "guideMarkBody": "Nhấn MỐC khi ghi hoặc phát để ghim thời điểm và nhảy lại ngay.",
+    "guidePlayKey": "Tốc độ",
+    "guidePlayBody": "Nghe ở 0.75×, 1× hoặc 1.25×. Kéo thanh băng để tua.",
+    "guideSaveKey": "Lưu trữ",
+    "guideSaveBody": "Trình duyệt không lưu lâu dài. Hãy xuất WAV hoặc WebM trước khi đóng.",
+    "guideLimitKey": "Giới hạn",
+    "guideLimitBody": "Micro cần HTTPS (hoặc localhost). Khóa màn hình có thể tạm dừng ghi.",
+    "moreApps": "Ứng dụng TaiOne khác ↗",
+    "moreAppsAria": "Ứng dụng TaiOne khác (thẻ mới)",
+    "ariaRec": "Ghi âm",
+    "ariaPlay": "Phát",
+    "ariaPause": "Tạm dừng",
+    "ariaStop": "Dừng",
+    "ariaMark": "Đánh dấu thời gian",
+    "ariaClear": "Xóa bản ghi",
+    "ariaTimeline": "Vị trí băng",
+    "ariaDeleteMark": "Xóa mốc"
+  },
+  "th": {
+    "name": "ไทย",
+    "appName": "เครื่องอัดเทปพกพา",
+    "unexpectedError": "เกิดข้อผิดพลาดที่ไม่คาดคิด",
+    "reloadApp": "โหลดใหม่",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "statusReady": "พร้อม",
+    "statusRec": "อัด",
+    "statusPlay": "เล่น",
+    "statusPause": "พัก",
+    "noticeIdle": "เก็บในหน่วยความจำเท่านั้น · ไม่อัปโหลด ดาวน์โหลดเพื่อบันทึก",
+    "noticeRecording": "กำลังอัดในเครื่อง… กดมาร์กเพื่อปักเวลา",
+    "noticeSaved": "อยู่ในหน่วยความจำชั่วคราว — ดาวน์โหลด WAV หรือ WebM ก่อนปิด",
+    "noticeDemo": "โหลดเทปตัวอย่างแล้ว ทดลองความเร็ว มาร์ก และส่งออก WAV",
+    "noticeMicDenied": "ไม่ได้รับสิทธิ์ไมโครโฟน โหลดตัวอย่างได้ในวิธีใช้ (?)",
+    "noticeMicUnsupported": "ต้องใช้ HTTPS หรือ localhost ในการอัด ลองตัวอย่างได้ที่ (?)",
+    "noticeExported": "ดาวน์โหลด {file} แล้ว",
+    "noticeCleared": "ล้างเทปแล้ว",
+    "noticeWavError": "แปลง WAV ไม่ได้ กรุณาดาวน์โหลดไฟล์เสียงต้นฉบับ",
+    "keyRec": "REC",
+    "keyPlay": "PLAY",
+    "keyStop": "STOP",
+    "keyMark": "มาร์ก",
+    "keyClear": "ล้าง",
+    "exportWav": "WAV",
+    "marksTitle": "มาร์ก",
+    "copyMarks": "คัดลอก",
+    "marksEmpty": "ยังไม่มีมาร์ก กดมาร์กระหว่างอัดหรือเล่น",
+    "copied": "คัดลอกแล้ว",
+    "markAdded": "เพิ่มมาร์ก #{n} ที่ {t}",
+    "shareApp": "แชร์เครื่องอัดเทป",
+    "shareCopied": "คัดลอกลิงก์แล้ว",
+    "shareTitle": "เครื่องอัดเทปพกพา",
+    "shareText": "เครื่องอัดบันทึกเสียงสไตล์เทปคาสเซ็ต ใช้ออฟไลน์ ไม่อัปโหลด",
+    "prefsTitle": "การตั้งค่า",
+    "keySoundLabel": "เสียงคลิกปุ่มกลไก",
+    "demoLabel": "ทดสอบโดยไม่มีไมค์",
+    "loadDemo": "โหลดตัวอย่าง",
+    "cancel": "ยกเลิก",
+    "saveFirst": "โหลด WAV",
+    "confirmOverwriteTitle": "แทนที่เสียงอัดปัจจุบันหรือไม่",
+    "confirmOverwriteBody": "เสียงอยู่ในหน่วยความจำเท่านั้นและจะหายเมื่อเริ่มอัดใหม่",
+    "confirmOverwriteAction": "อัดใหม่",
+    "confirmClearTitle": "ล้างเสียงอัดปัจจุบันหรือไม่",
+    "confirmClearBody": "ลบเสียงและมาร์กทั้งหมดออกจากหน่วยความจำ ดาวน์โหลดก่อนหากต้องการเก็บ",
+    "confirmClearAction": "ล้าง",
+    "guideRecKey": "อัดเสียง",
+    "guideRecBody": "กด REC เพื่ออัดบันทึกเสียงในเครื่อง ไม่มีการอัปโหลดข้อมูล",
+    "guideMarkKey": "มาร์ก",
+    "guideMarkBody": "กดมาร์กระหว่างอัดหรือเล่นเพื่อกระโดดกลับไปจุดนั้นทันที",
+    "guidePlayKey": "ความเร็ว",
+    "guidePlayBody": "ฟังที่ 0.75×, 1× หรือ 1.25× ลากแถบเทปเพื่อกรอ",
+    "guideSaveKey": "บันทึกไฟล์",
+    "guideSaveBody": "เบราว์เซอร์ไม่เก็บเสียงถาวร กรุณาดาวน์โหลด WAV หรือ WebM ก่อนออก",
+    "guideLimitKey": "ข้อจำกัด",
+    "guideLimitBody": "ไมค์ต้องใช้ HTTPS (หรือ localhost) การล็อกหน้าจออาจหยุดการอัด",
+    "moreApps": "แอปอื่นของ TaiOne ↗",
+    "moreAppsAria": "แอปอื่นของ TaiOne (แท็บใหม่)",
+    "ariaRec": "อัดเสียง",
+    "ariaPlay": "เล่น",
+    "ariaPause": "พัก",
+    "ariaStop": "หยุด",
+    "ariaMark": "ปักเวลามาร์ก",
+    "ariaClear": "ล้างเสียงอัด",
+    "ariaTimeline": "ตำแหน่งเทป",
+    "ariaDeleteMark": "ลบมาร์ก"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pocket Tape — Braun-inspired local cassette voice memo recorder.
+// Zero upload, zero external runtime deps, strictly offline-safe.
+
+const el = id => document.getElementById(id);
+const LANG_KEY = 'pocket-tape.language';
+const PREFS_KEY = 'pocket-tape.prefs';
+const MORE_APPS_URL = 'https://peterkuo.github.io/webApps/';
+
+// Safe preference persistence (never touches anything outside getItem/setItem/removeItem).
+function readStorage(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeStorage(key, value) {
+  try { localStorage.setItem(key, value); } catch {}
+}
+function deleteStorage(key) {
+  try { localStorage.removeItem(key); } catch {}
+}
+
+function loadPrefs() {
+  const defaults = { schemaVersion: 1, keySound: true, speed: 1 };
+  const raw = readStorage(PREFS_KEY);
+  if (!raw) return defaults;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return defaults;
+    const speed = [0.75, 1, 1.25].includes(parsed.speed) ? parsed.speed : 1;
+    const keySound = typeof parsed.keySound === 'boolean' ? parsed.keySound : true;
+    return { schemaVersion: 1, keySound, speed };
+  } catch {
+    return defaults;
+  }
+}
+function savePrefs() {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {}
+}
+
+const prefs = loadPrefs();
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+if (!choice) choice = matchLanguage(readStorage(LANG_KEY));
+
+// Global error escape hatch (never leaves a frozen blank page).
+function showErrorBanner() {
+  const banner = el('errorBanner');
+  if (banner) banner.hidden = false;
+}
+window.addEventListener('error', showErrorBanner);
+window.addEventListener('unhandledrejection', showErrorBanner);
+
+// Populate header version & R042 external link safely (no literal href attr in offline HTML).
+el('version').textContent = RELEASE;
+const moreApps = el('moreApps');
+if (moreApps) moreApps.setAttribute('href', MORE_APPS_URL);
+
+// Language selector setup.
+const language = el('language');
+language.add(new Option('', 'auto'));
+for (const [code, dict] of Object.entries(messages)) language.add(new Option(dict.name, code));
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+function tr(key, vars) {
+  const dict = messages[currentLang()] || messages.en;
+  let text = dict[key] ?? messages.en[key] ?? key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) text = text.replaceAll('{' + k + '}', String(v));
+  }
+  return text;
+}
+
+// Tape deck state machine.
+// mode: 'idle' | 'recording' | 'playing' | 'paused'
+let mode = 'idle';
+let memoBlob = null;
+let memoMime = '';
+let memoExt = 'webm';
+let memoUrl = null;
+let wavBlob = null;
+let wavReadyPromise = null;
+let isDemo = false;
+let durationSec = 0;
+let playheadSec = 0;
+let recStartPerf = 0;
+let marks = []; // [{ id, t }]
+let nextMarkId = 1;
+let mediaStream = null;
+let recorder = null;
+let recChunks = [];
+let audioCtx = null;
+let recAnalyser = null;
+let recSourceNode = null;
+let recMeterData = null;
+let playAnalyser = null;
+let playMediaSource = null;
+let playMeterData = null;
+let rafId = 0;
+let lastFramePerf = 0;
+let leftAngleDeg = 0;
+let rightAngleDeg = 0;
+let noticeKey = 'noticeIdle';
+let noticeTone = '';
+let noticeVars = null;
+let toastTimer = 0;
+let pendingConfirm = null;
+let isScrubbing = false;
+
+// Cassette reel geometry constants (viewBox 0 0 360 156).
+// Real area conservation: rL^2 + rR^2 = rMax^2 + rMin^2 = const.
+const REEL_CX_L = 108;
+const REEL_CX_R = 252;
+const REEL_CY = 88;
+const REEL_HUB_R = 20.5;
+const REEL_MAX_R = 47;
+const AREA_SPAN = REEL_MAX_R * REEL_MAX_R - REEL_HUB_R * REEL_HUB_R;
+const LINEAR_TAPE_PX_PER_SEC = 58; // visual linear tape speed at 1x
+
+const player = el('player');
+const vuBars = [...document.querySelectorAll('#vuStrip span')];
+
+// Exposed for site.js manual update safety check.
+function isSafeToReload() {
+  return mode === 'idle' && !memoBlob;
+}
+
+// Formatting helpers (epsilon guards IEEE-754 truncation like 2.4 -> 00:02.3).
+function fmtTime(sec, tenths = true) {
+  const s = Math.max(0, Number.isFinite(sec) ? sec : 0);
+  if (tenths) {
+    const totalTenths = Math.floor(s * 10 + 1e-6);
+    const mins = Math.floor(totalTenths / 600);
+    const whole = Math.floor((totalTenths % 600) / 10);
+    const t = totalTenths % 10;
+    return String(mins).padStart(2, '0') + ':' + String(whole).padStart(2, '0') + '.' + t;
+  }
+  const totalSec = Math.floor(s + 1e-6);
+  const mins = Math.floor(totalSec / 60);
+  return String(mins).padStart(2, '0') + ':' + String(totalSec % 60).padStart(2, '0');
+}
+
+function fileStamp() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return 'pocket-tape-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+    '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+}
+
+function showToast(text) {
+  const node = el('toast');
+  node.textContent = text;
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, 1900);
+}
+
+function setNotice(key, tone = '', vars = null) {
+  noticeKey = key;
+  noticeTone = tone;
+  noticeVars = vars;
+  const node = el('notice');
+  node.textContent = tr(key, vars);
+  node.className = 'notice' + (tone ? ' is-' + tone : '');
+}
+
+// Web Audio mechanical key-click synthesis (zero silent keep-alive; suspends when idle).
+function ensureAudioCtx() {
+  if (audioCtx && audioCtx.state !== 'closed') {
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  try {
+    audioCtx = new Ctx();
+    return audioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function suspendIdleAudio() {
+  if (mode !== 'idle') return;
+  if (audioCtx && audioCtx.state === 'running' && !playMediaSource) {
+    audioCtx.suspend().catch(() => {});
+  }
+}
+
+function playMechanicalClick(kind = 'play') {
+  if (!prefs.keySound) return;
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const profiles = {
+      rec:    { thudStart: 155, thudEnd: 52,  dur: 0.052, noiseHz: 650,  vol: 0.24, snap: true },
+      play:   { thudStart: 190, thudEnd: 68,  dur: 0.042, noiseHz: 950,  vol: 0.20, snap: true },
+      stop:   { thudStart: 250, thudEnd: 92,  dur: 0.036, noiseHz: 1450, vol: 0.21, snap: true },
+      mark:   { thudStart: 420, thudEnd: 170, dur: 0.022, noiseHz: 2200, vol: mode === 'recording' ? 0.08 : 0.16, snap: false },
+      clear:  { thudStart: 135, thudEnd: 46,  dur: 0.058, noiseHz: 520,  vol: 0.20, snap: true },
+      detent: { thudStart: 560, thudEnd: 260, dur: 0.016, noiseHz: 2800, vol: 0.11, snap: false }
+    };
+    const p = profiles[kind] || profiles.play;
+
+    // 1. Short springy body thud
+    const osc = ctx.createOscillator();
+    const oscGain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(p.thudStart, now);
+    osc.frequency.exponentialRampToValueAtTime(p.thudEnd, now + p.dur);
+    oscGain.gain.setValueAtTime(0.0001, now);
+    oscGain.gain.linearRampToValueAtTime(p.vol, now + 0.003);
+    oscGain.gain.exponentialRampToValueAtTime(0.0001, now + p.dur + 0.012);
+    osc.connect(oscGain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + p.dur + 0.02);
+
+    // 2. Band-passed noise transient (dull plastic/aluminum clack)
+    const bufLen = Math.max(1, Math.floor(ctx.sampleRate * 0.022));
+    const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.22));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(p.noiseHz, now);
+    filter.Q.setValueAtTime(2.1, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(p.vol * 0.85, now);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.024);
+    noise.connect(filter).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+
+    // 3. Optional secondary latch snap (classic cassette key double-click)
+    if (p.snap) {
+      const snapOsc = ctx.createOscillator();
+      const snapGain = ctx.createGain();
+      const t2 = now + 0.024;
+      snapOsc.type = 'square';
+      snapOsc.frequency.setValueAtTime(1650, t2);
+      snapOsc.frequency.exponentialRampToValueAtTime(420, t2 + 0.009);
+      snapGain.gain.setValueAtTime(p.vol * 0.12, t2);
+      snapGain.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.011);
+      snapOsc.connect(snapGain).connect(ctx.destination);
+      snapOsc.start(t2);
+      snapOsc.stop(t2 + 0.013);
+    }
+  } catch {
+    // Non-fatal: audio output unavailable.
+  }
+}
+
+// Compute reel radii preserving total tape area.
+function spoolFraction() {
+  if (mode === 'recording') {
+    const cap = Math.max(180, durationSec * 1.15);
+    return Math.min(0.95, 0.06 + (durationSec / cap) * 0.89);
+  }
+  if (memoBlob && durationSec > 0) {
+    return 0.08 + Math.max(0, Math.min(1, playheadSec / durationSec)) * 0.84;
+  }
+  return 0.08;
+}
+
+function renderReels(frac) {
+  const f = Math.max(0.04, Math.min(0.96, frac));
+  const rL = Math.sqrt(REEL_HUB_R * REEL_HUB_R + (1 - f) * AREA_SPAN);
+  const rR = Math.sqrt(REEL_HUB_R * REEL_HUB_R + f * AREA_SPAN);
+
+  el('tapeLeft').setAttribute('r', rL.toFixed(2));
+  el('tapeLeftRing').setAttribute('r', (REEL_HUB_R + (rL - REEL_HUB_R) * 0.62).toFixed(2));
+  el('tapeRight').setAttribute('r', rR.toFixed(2));
+  el('tapeRightRing').setAttribute('r', (REEL_HUB_R + (rR - REEL_HUB_R) * 0.62).toFixed(2));
+
+  // Connect lower outer edges of both tape packs cleanly to the guide rollers.
+  const lx = (REEL_CX_L - rL * 0.92).toFixed(1);
+  const ly = (REEL_CY + rL * 0.39).toFixed(1);
+  const rx = (REEL_CX_R + rR * 0.92).toFixed(1);
+  const ry = (REEL_CY + rR * 0.39).toFixed(1);
+  el('tapePath').setAttribute('d', `M ${lx} ${ly} L 122 134 L 238 134 L ${rx} ${ry}`);
+
+  el('hubLeft').setAttribute('transform', `translate(${REEL_CX_L} ${REEL_CY}) rotate(${leftAngleDeg.toFixed(2)})`);
+  el('hubRight').setAttribute('transform', `translate(${REEL_CX_R} ${REEL_CY}) rotate(${rightAngleDeg.toFixed(2)})`);
+
+  return { rL, rR };
+}
+
+function updateMeter(level) {
+  const clamped = Math.max(0, Math.min(1, level));
+  const litCount = Math.round(clamped * vuBars.length);
+  for (let i = 0; i < vuBars.length; i++) {
+    const bar = vuBars[i];
+    if (i < litCount) {
+      bar.className = i >= 10 ? 'lit-hot' : i >= 7 ? 'lit-warm' : 'lit';
+    } else {
+      bar.className = '';
+    }
+  }
+}
+
+function sampleLevel(analyser, data) {
+  if (!analyser || !data) return 0;
+  try {
+    analyser.getByteTimeDomainData(data);
+    let sumSq = 0;
+    for (let i = 0; i < data.length; i++) {
+      const v = (data[i] - 128) / 128;
+      sumSq += v * v;
+    }
+    const rms = Math.sqrt(sumSq / data.length);
+    return Math.min(1, rms * 3.4);
+  } catch {
+    return 0;
+  }
+}
+
+function updateTimelineUI() {
+  const track = el('timeline');
+  let pct = 0;
+  if (mode === 'recording') {
+    const cap = Math.max(180, durationSec * 1.15);
+    pct = Math.min(100, (durationSec / cap) * 100);
+  } else if (durationSec > 0) {
+    pct = Math.max(0, Math.min(100, (playheadSec / durationSec) * 100));
+  }
+  el('timelineFill').style.width = pct.toFixed(2) + '%';
+  el('timelineHead').style.left = pct.toFixed(2) + '%';
+  track.setAttribute('aria-valuenow', String(Math.round(pct)));
+  track.classList.toggle('is-rec', mode === 'recording');
+
+  const container = el('timelineMarks');
+  container.replaceChildren();
+  const denom = mode === 'recording' ? Math.max(180, durationSec * 1.15) : durationSec;
+  if (denom > 0) {
+    for (const m of marks) {
+      const pin = document.createElement('span');
+      pin.className = 'timeline-pin';
+      pin.style.left = Math.max(0, Math.min(100, (m.t / denom) * 100)).toFixed(2) + '%';
+      container.append(pin);
+    }
+  }
+}
+
+function renderMarks() {
+  el('marksCount').textContent = String(marks.length);
+  el('btnCopyMarks').disabled = marks.length === 0;
+  const list = el('marksList');
+  list.replaceChildren();
+  if (marks.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'marks-empty';
+    empty.dataset.text = 'marksEmpty';
+    empty.textContent = tr('marksEmpty');
+    list.append(empty);
+    return;
+  }
+  const sorted = [...marks].sort((a, b) => a.t - b.t);
+  sorted.forEach((mark, idx) => {
+    const chip = document.createElement('div');
+    chip.className = 'mark-chip';
+
+    const jump = document.createElement('button');
+    jump.type = 'button';
+    jump.className = 'mark-jump';
+    jump.dir = 'ltr';
+    const num = document.createElement('strong');
+    num.textContent = String(idx + 1).padStart(2, '0');
+    jump.append(num, fmtTime(mark.t, true));
+    jump.onclick = () => seekTo(mark.t);
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'mark-del';
+    del.textContent = '×';
+    del.setAttribute('aria-label', tr('ariaDeleteMark') + ' ' + fmtTime(mark.t, true));
+    del.onclick = () => {
+      playMechanicalClick('detent');
+      marks = marks.filter(item => item.id !== mark.id);
+      renderMarks();
+      updateTimelineUI();
+    };
+
+    chip.append(jump, del);
+    list.append(chip);
+  });
+}
+
+function renderTransportUI() {
+  const hasMemo = Boolean(memoBlob);
+  const dot = el('statusDot');
+  const label = el('statusLabel');
+
+  dot.className = 'status-dot';
+  if (mode === 'recording') {
+    dot.classList.add('is-rec');
+    label.textContent = tr('statusRec');
+  } else if (mode === 'playing') {
+    dot.classList.add('is-play');
+    label.textContent = tr('statusPlay');
+  } else if (mode === 'paused') {
+    dot.classList.add('is-pause');
+    label.textContent = tr('statusPause');
+  } else {
+    label.textContent = tr('statusReady');
+  }
+
+  el('sourceBadge').hidden = !isDemo || !hasMemo;
+  el('timeElapsed').textContent = fmtTime(mode === 'recording' ? durationSec : playheadSec, true);
+  el('timeTotal').textContent = fmtTime(durationSec, false);
+
+  const btnRec = el('btnRec');
+  const btnPlay = el('btnPlay');
+  const btnStop = el('btnStop');
+  const btnMark = el('btnMark');
+  const btnReset = el('btnReset');
+
+  btnRec.classList.toggle('is-latched', mode === 'recording');
+  btnRec.setAttribute('aria-pressed', String(mode === 'recording'));
+  btnRec.disabled = mode === 'recording';
+
+  const isPlaying = mode === 'playing';
+  btnPlay.classList.toggle('is-latched', isPlaying);
+  btnPlay.setAttribute('aria-pressed', String(isPlaying));
+  btnPlay.setAttribute('aria-label', tr(isPlaying ? 'ariaPause' : 'ariaPlay'));
+  btnPlay.disabled = !hasMemo || mode === 'recording';
+  el('iconPlay').hidden = isPlaying;
+  el('iconPause').hidden = !isPlaying;
+
+  btnStop.disabled = mode === 'idle';
+  btnMark.disabled = mode === 'idle';
+  btnReset.disabled = !hasMemo && mode === 'idle';
+
+  el('btnWav').disabled = !hasMemo || mode === 'recording';
+  el('btnWebm').disabled = !hasMemo || mode === 'recording' || memoExt === 'wav';
+  el('webmLabel').textContent = memoExt === 'mp4' ? 'M4A' : memoExt === 'ogg' ? 'OGG' : 'WebM';
+
+  for (const b of document.querySelectorAll('.seg-btn')) {
+    const sp = Number(b.dataset.speed);
+    b.setAttribute('aria-pressed', String(sp === prefs.speed));
+  }
+
+  updateTimelineUI();
+  renderReels(spoolFraction());
+}
+
+// Animation loop (strictly stopped when idle or page hidden).
+function stopLoop() {
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  updateMeter(0);
+}
+
+function tick(now) {
+  if (document.hidden || (mode !== 'recording' && mode !== 'playing')) {
+    stopLoop();
+    return;
+  }
+  const dt = lastFramePerf ? Math.min(0.1, (now - lastFramePerf) / 1000) : 0.016;
+  lastFramePerf = now;
+
+  let speedMult = 1;
+  if (mode === 'recording') {
+    durationSec = Math.max(durationSec, (now - recStartPerf) / 1000);
+    playheadSec = durationSec;
+    updateMeter(sampleLevel(recAnalyser, recMeterData));
+  } else if (mode === 'playing') {
+    if (!isScrubbing && Number.isFinite(player.currentTime)) {
+      playheadSec = Math.min(durationSec || player.currentTime, player.currentTime);
+    }
+    speedMult = prefs.speed;
+    const lvl = sampleLevel(playAnalyser, playMeterData);
+    updateMeter(lvl || (0.28 + Math.abs(Math.sin(now * 0.011)) * 0.25));
+  }
+
+  const frac = spoolFraction();
+  const rL = Math.sqrt(REEL_HUB_R * REEL_HUB_R + (1 - frac) * AREA_SPAN);
+  const rR = Math.sqrt(REEL_HUB_R * REEL_HUB_R + frac * AREA_SPAN);
+  // Angular velocity is inversely proportional to instantaneous tape pack radius.
+  const ds = LINEAR_TAPE_PX_PER_SEC * speedMult * dt;
+  const radToDeg = 180 / Math.PI;
+  leftAngleDeg = (leftAngleDeg - (ds / rL) * radToDeg) % 360;
+  rightAngleDeg = (rightAngleDeg - (ds / rR) * radToDeg) % 360;
+  renderReels(frac);
+
+  el('timeElapsed').textContent = fmtTime(mode === 'recording' ? durationSec : playheadSec, true);
+  el('timeTotal').textContent = fmtTime(durationSec, false);
+  updateTimelineUI();
+
+  rafId = requestAnimationFrame(tick);
+}
+
+function startLoop() {
+  if (rafId || document.hidden) return;
+  lastFramePerf = performance.now();
+  rafId = requestAnimationFrame(tick);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopLoop();
+  } else if (mode === 'recording' || mode === 'playing') {
+    startLoop();
+  }
+});
+
+// Pure JS 16-bit PCM RIFF/WAVE encoder (mono or stereo).
+function encodeWavFromBuffer(buffer) {
+  const numChannels = Math.min(2, buffer.numberOfChannels || 1);
+  const sampleRate = buffer.sampleRate;
+  const numFrames = buffer.length;
+  const bytesPerSample = 2;
+  const blockAlign = numChannels * bytesPerSample;
+  const dataSize = numFrames * blockAlign;
+  const out = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(out);
+
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * blockAlign, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  const channels = [];
+  for (let c = 0; c < numChannels; c++) channels.push(buffer.getChannelData(c));
+  let offset = 44;
+  for (let i = 0; i < numFrames; i++) {
+    for (let c = 0; c < numChannels; c++) {
+      const sample = Math.max(-1, Math.min(1, channels[c][i]));
+      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+      offset += 2;
+    }
+  }
+  return new Blob([out], { type: 'audio/wav' });
+}
+
+async function prepareWavBlob(blob) {
+  if (!blob) return null;
+  if (blob.type === 'audio/wav') return blob;
+  const ctx = ensureAudioCtx();
+  if (!ctx || typeof ctx.decodeAudioData !== 'function') return null;
+  try {
+    const ab = await blob.arrayBuffer();
+    const audioBuffer = await ctx.decodeAudioData(ab.slice(0));
+    if (audioBuffer && Number.isFinite(audioBuffer.duration) && audioBuffer.duration > 0) {
+      durationSec = audioBuffer.duration;
+    }
+    return encodeWavFromBuffer(audioBuffer);
+  } catch {
+    return null;
+  }
+}
+
+function releaseMediaStream() {
+  if (recSourceNode) {
+    try { recSourceNode.disconnect(); } catch {}
+    recSourceNode = null;
+  }
+  recAnalyser = null;
+  if (mediaStream) {
+    for (const track of mediaStream.getTracks()) {
+      try { track.stop(); } catch {}
+    }
+    mediaStream = null;
+  }
+}
+
+function revokeMemoUrl() {
+  if (memoUrl) {
+    try { URL.revokeObjectURL(memoUrl); } catch {}
+    memoUrl = null;
+  }
+}
+
+function loadMemoBlob(blob, mime, ext, demoFlag = false) {
+  revokeMemoUrl();
+  memoBlob = blob;
+  memoMime = mime;
+  memoExt = ext;
+  isDemo = demoFlag;
+  wavBlob = blob.type === 'audio/wav' ? blob : null;
+  wavReadyPromise = wavBlob ? Promise.resolve(wavBlob) : prepareWavBlob(blob).then(res => {
+    wavBlob = res;
+    renderTransportUI();
+    return res;
+  });
+  memoUrl = URL.createObjectURL(blob);
+  player.setAttribute('src', memoUrl);
+  applyPlaybackRate();
+}
+
+function applyPlaybackRate() {
+  player.playbackRate = prefs.speed;
+  if ('preservesPitch' in player) player.preservesPitch = true;
+  if ('webkitPreservesPitch' in player) player.webkitPreservesPitch = true;
+  if ('mozPreservesPitch' in player) player.mozPreservesPitch = true;
+}
+
+function pickRecorderMime() {
+  if (typeof MediaRecorder === 'undefined') return '';
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus'
+  ];
+  for (const type of candidates) {
+    if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(type)) {
+      return type;
+    }
+  }
+  return '';
+}
+
+function extFromMime(mime) {
+  if (!mime) return 'webm';
+  if (mime.includes('mp4')) return 'mp4';
+  if (mime.includes('ogg')) return 'ogg';
+  if (mime.includes('wav')) return 'wav';
+  return 'webm';
+}
+
+function clearMemoImmediate() {
+  stopLoop();
+  if (recorder && recorder.state !== 'inactive') {
+    try { recorder.stop(); } catch {}
+  }
+  recorder = null;
+  releaseMediaStream();
+  try {
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+  } catch {}
+  revokeMemoUrl();
+  memoBlob = null;
+  wavBlob = null;
+  wavReadyPromise = null;
+  memoMime = '';
+  memoExt = 'webm';
+  isDemo = false;
+  durationSec = 0;
+  playheadSec = 0;
+  marks = [];
+  mode = 'idle';
+  setNotice('noticeCleared');
+  renderMarks();
+  renderTransportUI();
+  suspendIdleAudio();
+}
+
+// Confirmation modal helper (prevents accidental loss of unsaved memo).
+function askConfirm({ titleKey, bodyKey, actionKey, showExport = true }, onConfirm) {
+  pendingConfirm = onConfirm;
+  el('confirmTitle').textContent = tr(titleKey);
+  el('confirmBody').textContent = tr(bodyKey);
+  el('confirmProceed').textContent = tr(actionKey);
+  el('confirmExport').hidden = !showExport || !memoBlob;
+  el('confirmDialog').showModal();
+}
+
+async function startRecording() {
+  playMechanicalClick('rec');
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' ||
+      typeof MediaRecorder === 'undefined') {
+    setNotice('noticeMicUnsupported', 'warn');
+    return;
+  }
+
+  let stream;
+  try {
+    // Wait briefly so the initial mechanical latch click doesn't bleed heavily into the mic.
+    await new Promise(resolve => setTimeout(resolve, 65));
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true }
+    });
+  } catch {
+    setNotice('noticeMicDenied', 'warn');
+    return;
+  }
+
+  clearMemoImmediate();
+  mediaStream = stream;
+  recChunks = [];
+  const mime = pickRecorderMime();
+  try {
+    recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  } catch {
+    try {
+      recorder = new MediaRecorder(stream);
+    } catch {
+      releaseMediaStream();
+      setNotice('noticeMicUnsupported', 'warn');
+      return;
+    }
+  }
+
+  // Live microphone level meter via AnalyserNode.
+  const ctx = ensureAudioCtx();
+  if (ctx) {
+    try {
+      recSourceNode = ctx.createMediaStreamSource(stream);
+      recAnalyser = ctx.createAnalyser();
+      recAnalyser.fftSize = 256;
+      recMeterData = new Uint8Array(recAnalyser.frequencyBinCount);
+      recSourceNode.connect(recAnalyser);
+    } catch {
+      recAnalyser = null;
+    }
+  }
+
+  recorder.ondataavailable = e => {
+    if (e.data && e.data.size > 0) recChunks.push(e.data);
+  };
+  recorder.onstop = () => {
+    const finalMime = recorder?.mimeType || mime || 'audio/webm';
+    const finalExt = extFromMime(finalMime);
+    const blob = new Blob(recChunks, { type: finalMime });
+    recChunks = [];
+    releaseMediaStream();
+    recorder = null;
+    if (blob.size > 0) {
+      loadMemoBlob(blob, finalMime, finalExt, false);
+      playheadSec = 0;
+      setNotice('noticeSaved', 'warn');
+    } else {
+      setNotice('noticeIdle');
+    }
+    mode = 'idle';
+    stopLoop();
+    renderTransportUI();
+    suspendIdleAudio();
+  };
+
+  mode = 'recording';
+  durationSec = 0;
+  playheadSec = 0;
+  recStartPerf = performance.now();
+  try {
+    recorder.start(250);
+  } catch {
+    releaseMediaStream();
+    recorder = null;
+    mode = 'idle';
+    setNotice('noticeMicUnsupported', 'warn');
+    renderTransportUI();
+    return;
+  }
+  setNotice('noticeRecording', 'warn');
+  renderTransportUI();
+  startLoop();
+}
+
+function stopTransport() {
+  playMechanicalClick('stop');
+  if (mode === 'recording') {
+    stopLoop();
+    if (recorder && recorder.state !== 'inactive') {
+      try { recorder.stop(); } catch {}
+    } else {
+      releaseMediaStream();
+      mode = 'idle';
+      renderTransportUI();
+    }
+    return;
+  }
+  if (mode === 'playing' || mode === 'paused') {
+    stopLoop();
+    try { player.pause(); player.currentTime = 0; } catch {}
+    playheadSec = 0;
+    mode = 'idle';
+    renderTransportUI();
+    suspendIdleAudio();
+  }
+}
+
+function togglePlay() {
+  if (!memoBlob || mode === 'recording') return;
+  if (mode === 'playing') {
+    playMechanicalClick('stop');
+    stopLoop();
+    try { player.pause(); } catch {}
+    playheadSec = Number.isFinite(player.currentTime) ? player.currentTime : playheadSec;
+    mode = 'paused';
+    renderTransportUI();
+    return;
+  }
+
+  playMechanicalClick('play');
+  if (durationSec > 0 && playheadSec >= durationSec - 0.08) {
+    playheadSec = 0;
+    try { player.currentTime = 0; } catch {}
+  }
+  applyPlaybackRate();
+  ensurePlayAnalyser();
+  player.play().then(() => {
+    mode = 'playing';
+    renderTransportUI();
+    startLoop();
+  }).catch(() => {
+    mode = 'paused';
+    renderTransportUI();
+  });
+}
+
+function ensurePlayAnalyser() {
+  if (playMediaSource) return;
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+  try {
+    playMediaSource = ctx.createMediaElementSource(player);
+    playAnalyser = ctx.createAnalyser();
+    playAnalyser.fftSize = 256;
+    playMeterData = new Uint8Array(playAnalyser.frequencyBinCount);
+    playMediaSource.connect(playAnalyser);
+    playAnalyser.connect(ctx.destination);
+  } catch {
+    playAnalyser = null;
+  }
+}
+
+player.addEventListener('loadedmetadata', () => {
+  if (Number.isFinite(player.duration) && player.duration > 0) {
+    durationSec = player.duration;
+    renderTransportUI();
+  }
+});
+player.addEventListener('ended', () => {
+  stopLoop();
+  playheadSec = 0;
+  try { player.currentTime = 0; } catch {}
+  mode = 'idle';
+  renderTransportUI();
+});
+
+function seekTo(sec) {
+  if (!memoBlob || mode === 'recording') return;
+  const clamped = Math.max(0, Math.min(durationSec || sec, sec));
+  playheadSec = clamped;
+  try { player.currentTime = clamped; } catch {}
+  renderTransportUI();
+}
+
+function addMark() {
+  if (mode === 'idle') return;
+  playMechanicalClick('mark');
+  const t = mode === 'recording' ? Math.max(0, (performance.now() - recStartPerf) / 1000) : playheadSec;
+  marks.push({ id: nextMarkId++, t });
+  const idx = marks.length;
+  showToast(tr('markAdded', { n: idx, t: fmtTime(t, true) }));
+  renderMarks();
+  updateTimelineUI();
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.setAttribute('download', filename);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 1500);
+  setNotice('noticeExported', 'ok', { file: filename });
+  showToast(filename);
+}
+
+async function exportWav() {
+  if (!memoBlob || mode === 'recording') return;
+  playMechanicalClick('detent');
+  let out = wavBlob;
+  if (!out && wavReadyPromise) out = await wavReadyPromise;
+  if (!out) out = await prepareWavBlob(memoBlob);
+  if (!out) {
+    setNotice('noticeWavError', 'warn');
+    showToast(tr('noticeWavError'));
+    return;
+  }
+  wavBlob = out;
+  triggerDownload(out, fileStamp() + '.wav');
+}
+
+function exportNative() {
+  if (!memoBlob || mode === 'recording') return;
+  playMechanicalClick('detent');
+  triggerDownload(memoBlob, fileStamp() + '.' + memoExt);
+}
+
+// Synthetic 12s Braun-inspired demo memo (chime cadence + voice-range warm chords + 3 marks).
+function buildDemoMemo() {
+  const sr = 22050;
+  const dur = 12.0;
+  const len = Math.floor(sr * dur);
+  const buf = {
+    sampleRate: sr,
+    numberOfChannels: 1,
+    length: len,
+    getChannelData: () => data
+  };
+  const data = new Float32Array(len);
+  const phrases = [
+    { start: 0.35, len: 1.7, freqs: [220, 330, 440] },
+    { start: 2.40, len: 2.6, freqs: [261.63, 329.63, 392] },
+    { start: 6.10, len: 2.4, freqs: [293.66, 369.99, 440] },
+    { start: 9.50, len: 1.9, freqs: [246.94, 329.63, 493.88] }
+  ];
+  for (const ph of phrases) {
+    const i0 = Math.floor(ph.start * sr);
+    const i1 = Math.min(len, Math.floor((ph.start + ph.len) * sr));
+    for (let i = i0; i < i1; i++) {
+      const t = (i - i0) / sr;
+      const env = Math.min(1, t / 0.04) * Math.exp(-t / (ph.len * 0.65));
+      const cadence = 0.65 + 0.35 * Math.sin(2 * Math.PI * 3.4 * t);
+      let s = 0;
+      for (const f of ph.freqs) s += Math.sin(2 * Math.PI * f * t);
+      data[i] += (s / ph.freqs.length) * 0.34 * env * cadence;
+    }
+  }
+  return encodeWavFromBuffer(buf);
+}
+
+function loadDemo() {
+  playMechanicalClick('play');
+  clearMemoImmediate();
+  const blob = buildDemoMemo();
+  durationSec = 12.0;
+  playheadSec = 0;
+  marks = [
+    { id: nextMarkId++, t: 2.4 },
+    { id: nextMarkId++, t: 6.1 },
+    { id: nextMarkId++, t: 9.5 }
+  ];
+  loadMemoBlob(blob, 'audio/wav', 'wav', true);
+  setNotice('noticeDemo', 'ok');
+  renderMarks();
+  renderTransportUI();
+  const help = el('helpDialog');
+  if (help.open) help.close();
+}
+
+// Clipboard helper with fallback.
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+// Wire transport & controls.
+el('btnRec').onclick = () => {
+  if (memoBlob) {
+    askConfirm({
+      titleKey: 'confirmOverwriteTitle',
+      bodyKey: 'confirmOverwriteBody',
+      actionKey: 'confirmOverwriteAction',
+      showExport: true
+    }, () => startRecording());
+  } else {
+    startRecording();
+  }
+};
+el('btnPlay').onclick = togglePlay;
+el('btnStop').onclick = stopTransport;
+el('btnMark').onclick = addMark;
+el('btnReset').onclick = () => {
+  if (!memoBlob && mode === 'idle') return;
+  playMechanicalClick('clear');
+  if (memoBlob) {
+    askConfirm({
+      titleKey: 'confirmClearTitle',
+      bodyKey: 'confirmClearBody',
+      actionKey: 'confirmClearAction',
+      showExport: true
+    }, () => clearMemoImmediate());
+  } else {
+    clearMemoImmediate();
+  }
+};
+
+el('speed075').onclick = () => setSpeed(0.75);
+el('speed100').onclick = () => setSpeed(1);
+el('speed125').onclick = () => setSpeed(1.25);
+
+function setSpeed(val) {
+  if (![0.75, 1, 1.25].includes(val)) return;
+  playMechanicalClick('detent');
+  prefs.speed = val;
+  savePrefs();
+  applyPlaybackRate();
+  renderTransportUI();
+}
+
+el('btnWav').onclick = exportWav;
+el('btnWebm').onclick = exportNative;
+
+el('btnCopyMarks').onclick = async () => {
+  if (!marks.length) return;
+  playMechanicalClick('detent');
+  const text = [...marks].sort((a, b) => a.t - b.t)
+    .map((m, i) => String(i + 1).padStart(2, '0') + ' ' + fmtTime(m.t, true))
+    .join('\n');
+  const ok = await copyText(text);
+  showToast(ok ? tr('copied') : text);
+};
+
+// Timeline click / drag scrubbing + keyboard arrows.
+const timeline = el('timeline');
+function scrubFromEvent(e) {
+  if (!memoBlob || mode === 'recording' || durationSec <= 0) return;
+  const rect = timeline.getBoundingClientRect();
+  if (rect.width <= 0) return;
+  const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  seekTo(frac * durationSec);
+}
+timeline.addEventListener('pointerdown', e => {
+  if (!memoBlob || mode === 'recording') return;
+  isScrubbing = true;
+  try { timeline.setPointerCapture(e.pointerId); } catch {}
+  scrubFromEvent(e);
+});
+timeline.addEventListener('pointermove', e => {
+  if (!isScrubbing) return;
+  scrubFromEvent(e);
+});
+timeline.addEventListener('pointerup', () => { isScrubbing = false; });
+timeline.addEventListener('pointercancel', () => { isScrubbing = false; });
+timeline.addEventListener('keydown', e => {
+  if (!memoBlob || mode === 'recording') return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(playheadSec + 2); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(playheadSec - 2); }
+});
+
+// Confirmation dialog wiring.
+el('confirmCancel').onclick = () => {
+  pendingConfirm = null;
+  el('confirmDialog').close();
+};
+el('confirmExport').onclick = async () => {
+  await exportWav();
+};
+el('confirmProceed').onclick = () => {
+  const fn = pendingConfirm;
+  pendingConfirm = null;
+  el('confirmDialog').close();
+  if (fn) fn();
+};
+
+// Help dialog, preferences & R053 Share button.
+const helpDialog = el('helpDialog');
+el('help').onclick = () => helpDialog.showModal();
+el('toggleSound').checked = prefs.keySound;
+el('toggleSound').onchange = e => {
+  prefs.keySound = Boolean(e.target.checked);
+  savePrefs();
+  if (prefs.keySound) playMechanicalClick('detent');
+};
+el('btnDemo').onclick = loadDemo;
+
+el('btnShare').onclick = async () => {
+  const shareUrl = location.protocol === 'file:'
+    ? 'https://peterkuo.github.io/pocket-tape/'
+    : location.origin + location.pathname;
+  const payload = { title: tr('shareTitle'), text: tr('shareText'), url: shareUrl };
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share(payload);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  const ok = await copyText(shareUrl);
+  showToast(ok ? tr('shareCopied') : shareUrl);
+};
+
+el('btnRecover').onclick = () => {
+  deleteStorage(PREFS_KEY);
+  try { history.go(0); } catch {}
+};
+
+// Desktop keyboard shortcuts (ignored when modals are open or inputs focused).
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (helpDialog.open || el('confirmDialog').open) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === '?') { e.preventDefault(); helpDialog.showModal(); }
+  else if (e.key === ' ' && memoBlob && mode !== 'recording') {
+    e.preventDefault();
+    togglePlay();
+  } else if ((e.key === 'm' || e.key === 'M') && mode !== 'idle') {
+    e.preventDefault();
+    addMark();
+  } else if (e.key === 'Escape' && mode === 'playing') {
+    stopTransport();
+  }
+});
+
+// Clean up microphone & AudioContext on page unload.
+window.addEventListener('pagehide', () => {
+  stopLoop();
+  releaseMediaStream();
+  if (audioCtx && audioCtx.state !== 'closed') {
+    try { audioCtx.close(); } catch {}
+  }
+});
+
+// Translation.
+function translate() {
+  const code = currentLang();
+  const t = messages[code] || messages.en;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appName;
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+  el('btnRec').setAttribute('aria-label', t.ariaRec);
+  el('btnStop').setAttribute('aria-label', t.ariaStop);
+  el('btnMark').setAttribute('aria-label', t.ariaMark);
+  el('btnReset').setAttribute('aria-label', t.ariaClear);
+  el('timeline').setAttribute('aria-label', t.ariaTimeline);
+  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
+  for (const node of document.querySelectorAll('[data-text]')) {
+    node.textContent = t[node.dataset.text] ?? messages.en[node.dataset.text] ?? '';
+  }
+  el('notice').textContent = tr(noticeKey, noticeVars);
+  el('notice').className = 'notice' + (noticeTone ? ' is-' + noticeTone : '');
+  renderMarks();
+  renderTransportUI();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  if (choice) writeStorage(LANG_KEY, choice);
+  else deleteStorage(LANG_KEY);
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+translate();
+</script>
+</body>
+</html>
