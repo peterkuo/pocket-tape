@@ -419,8 +419,19 @@ button:disabled {
 /* Physical Mechanical Transport Deck */
 .transport-bar {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 10px minmax(52px, 0.92fr);
   gap: 8px;
+  align-items: stretch;
+}
+
+.transport-divider {
+  justify-self: center;
+  align-self: center;
+  width: 2px;
+  height: 44px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #b8b5ac 0%, #cfccc3 50%, #b8b5ac 100%);
+  box-shadow: 1px 0 0 #ffffffa8;
 }
 
 .key {
@@ -630,6 +641,7 @@ button:disabled {
 .marks-list {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   max-height: 6.8rem;
   overflow-y: auto;
@@ -640,6 +652,22 @@ button:disabled {
   margin: 4px 0;
   font-size: 0.83rem;
   color: var(--muted);
+  flex: 1 1 12rem;
+}
+
+.demo-inline-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 99px;
+  background: var(--surface-hi);
+  border-color: #b8b4a8;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.demo-inline-btn:hover {
+  background: #e9e6dd;
 }
 
 .mark-chip {
@@ -677,12 +705,15 @@ button:disabled {
   background: #e9e2d2;
 }
 
-/* Non-shifting Toast */
+/* Non-shifting Top-Layer Toast */
 .toast {
   position: fixed;
+  inset: auto;
   inset-block-end: max(22px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
+  margin: 0;
+  border: 0;
   background: #1f2123f2;
   color: #f4f2ec;
   padding: 9px 16px;
@@ -693,6 +724,13 @@ button:disabled {
   max-width: calc(100vw - 32px);
   text-align: center;
   pointer-events: none;
+}
+
+#confirmExport.is-done {
+  background: #e4ede6;
+  border-color: #8bb598;
+  color: #1e4b2d;
+  font-weight: 600;
 }
 
 /* Dialogs */
@@ -872,7 +910,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 430px) {
   .speaker-grille svg { width: 76px; }
   .instrument-row { gap: 10px; }
-  .transport-bar { gap: 6px; }
+  .transport-bar {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 6px minmax(48px, 0.9fr);
+    gap: 5px;
+  }
   .key { min-height: 62px; }
   .utility-row { flex-direction: column; align-items: stretch; }
   .speed-group { justify-content: space-between; }

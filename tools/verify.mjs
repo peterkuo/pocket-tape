@@ -378,3 +378,18 @@ test('pocket-tape dual tape reel area conservation keeps spool geometry balanced
   assert.equal(fmtTime(9.5), '00:09.5');
   assert.equal(fmtTime(12.0, false), '00:12');
 });
+
+test('pocket-tape v002 safety guards, Top-Layer toast, and empty-state demo entry', () => {
+  const html = read('index.html');
+  const appJs = read('app.js');
+  assert.match(html, /class="transport-divider"/);
+  assert.match(html, /id="btnDemoInline"/);
+  assert.match(html, /id="toast"[^>]*popover="manual"/);
+  assert.match(html, /MEMO · TYPE I/);
+  assert.doesNotMatch(html, /MEMO · C-3/);
+  assert.match(appJs, /discardOnStop = true/);
+  assert.match(appJs, /if \(mode === 'recording' \|\| memoBlob\)/);
+  assert.match(appJs, /playAnalyser\s*\?\s*sampleLevel/);
+  assert.match(appJs, /addEventListener\('beforeunload'/);
+  assert.match(appJs, /tag !== 'BUTTON'/);
+});

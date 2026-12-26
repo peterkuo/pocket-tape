@@ -106,8 +106,11 @@ let noticeKey = 'noticeIdle';
 let noticeTone = '';
 let noticeVars = null;
 let toastTimer = 0;
+let suspendTimer = 0;
 let pendingConfirm = null;
 let isScrubbing = false;
+let hasExported = false;
+let discardOnStop = false;
 
 // Cassette reel geometry constants (viewBox 0 0 360 156).
 // Real area conservation: rL^2 + rR^2 = rMax^2 + rMin^2 = const.
@@ -153,8 +156,19 @@ function showToast(text) {
   const node = el('toast');
   node.textContent = text;
   node.hidden = false;
+  if (typeof node.showPopover === 'function') {
+    try {
+      if (node.matches(':popover-open')) node.hidePopover();
+      node.showPopover();
+    } catch {}
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { node.hidden = true; }, 1900);
+  toastTimer = setTimeout(() => {
+    if (typeof node.hidePopover === 'function') {
+      try { if (node.matches(':popover-open')) node.hidePopover(); } catch {}
+    }
+    node.hidden = true;
+  }, 1900);
 }
 
 function setNotice(key, tone = '', vars = null) {
@@ -168,6 +182,7 @@ function setNotice(key, tone = '', vars = null) {
 
 // Web Audio mechanical key-click synthesis (zero silent keep-alive; suspends when idle).
 function ensureAudioCtx() {
+  clearTimeout(suspendTimer);
   if (audioCtx && audioCtx.state !== 'closed') {
     if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     return audioCtx;
@@ -184,9 +199,12 @@ function ensureAudioCtx() {
 
 function suspendIdleAudio() {
   if (mode !== 'idle') return;
-  if (audioCtx && audioCtx.state === 'running' && !playMediaSource) {
-    audioCtx.suspend().catch(() => {});
-  }
+  clearTimeout(suspendTimer);
+  suspendTimer = setTimeout(() => {
+    if (mode === 'idle' && audioCtx && audioCtx.state === 'running') {
+      audioCtx.suspend().catch(() => {});
+    }
+  }, 140);
 }
 
 function playMechanicalClick(kind = 'play') {
@@ -354,10 +372,21 @@ function renderMarks() {
   list.replaceChildren();
   if (marks.length === 0) {
     const empty = document.createElement('p');
+    empty.id = 'marksEmpty';
     empty.className = 'marks-empty';
     empty.dataset.text = 'marksEmpty';
     empty.textContent = tr('marksEmpty');
     list.append(empty);
+    if (!memoBlob && mode === 'idle') {
+      const demoBtn = document.createElement('button');
+      demoBtn.id = 'btnDemoInline';
+      demoBtn.type = 'button';
+      demoBtn.className = 'demo-inline-btn';
+      demoBtn.dataset.text = 'loadDemo';
+      demoBtn.textContent = tr('loadDemo');
+      demoBtn.onclick = loadDemo;
+      list.append(demoBtn);
+    }
     return;
   }
   const sorted = [...marks].sort((a, b) => a.t - b.t);
@@ -372,7 +401,10 @@ function renderMarks() {
     const num = document.createElement('strong');
     num.textContent = String(idx + 1).padStart(2, '0');
     jump.append(num, fmtTime(mark.t, true));
-    jump.onclick = () => seekTo(mark.t);
+    jump.onclick = () => {
+      seekTo(mark.t);
+      if (memoBlob && (mode === 'idle' || mode === 'paused')) togglePlay();
+    };
 
     const del = document.createElement('button');
     del.type = 'button';
@@ -437,7 +469,9 @@ function renderTransportUI() {
   btnReset.disabled = !hasMemo && mode === 'idle';
 
   el('btnWav').disabled = !hasMemo || mode === 'recording';
-  el('btnWebm').disabled = !hasMemo || mode === 'recording' || memoExt === 'wav';
+  const hideNative = !hasMemo || mode === 'recording' || memoExt === 'wav';
+  el('btnWebm').hidden = hideNative;
+  el('btnWebm').disabled = hideNative;
   el('webmLabel').textContent = memoExt === 'mp4' ? 'M4A' : memoExt === 'ogg' ? 'OGG' : 'WebM';
 
   for (const b of document.querySelectorAll('.seg-btn')) {
@@ -476,8 +510,10 @@ function tick(now) {
       playheadSec = Math.min(durationSec || player.currentTime, player.currentTime);
     }
     speedMult = prefs.speed;
-    const lvl = sampleLevel(playAnalyser, playMeterData);
-    updateMeter(lvl || (0.28 + Math.abs(Math.sin(now * 0.011)) * 0.25));
+    const lvl = playAnalyser
+      ? sampleLevel(playAnalyser, playMeterData)
+      : (0.28 + Math.abs(Math.sin(now * 0.011)) * 0.25);
+    updateMeter(lvl);
   }
 
   const frac = spoolFraction();
@@ -596,12 +632,9 @@ function loadMemoBlob(blob, mime, ext, demoFlag = false) {
   memoMime = mime;
   memoExt = ext;
   isDemo = demoFlag;
+  hasExported = false;
   wavBlob = blob.type === 'audio/wav' ? blob : null;
-  wavReadyPromise = wavBlob ? Promise.resolve(wavBlob) : prepareWavBlob(blob).then(res => {
-    wavBlob = res;
-    renderTransportUI();
-    return res;
-  });
+  wavReadyPromise = null;
   memoUrl = URL.createObjectURL(blob);
   player.setAttribute('src', memoUrl);
   applyPlaybackRate();
@@ -640,10 +673,16 @@ function extFromMime(mime) {
 
 function clearMemoImmediate() {
   stopLoop();
-  if (recorder && recorder.state !== 'inactive') {
-    try { recorder.stop(); } catch {}
+  discardOnStop = true;
+  if (recorder) {
+    recorder.ondataavailable = null;
+    recorder.onstop = null;
+    if (recorder.state !== 'inactive') {
+      try { recorder.stop(); } catch {}
+    }
   }
   recorder = null;
+  recChunks = [];
   releaseMediaStream();
   try {
     player.pause();
@@ -657,6 +696,7 @@ function clearMemoImmediate() {
   memoMime = '';
   memoExt = 'webm';
   isDemo = false;
+  hasExported = false;
   durationSec = 0;
   playheadSec = 0;
   marks = [];
@@ -673,7 +713,11 @@ function askConfirm({ titleKey, bodyKey, actionKey, showExport = true }, onConfi
   el('confirmTitle').textContent = tr(titleKey);
   el('confirmBody').textContent = tr(bodyKey);
   el('confirmProceed').textContent = tr(actionKey);
-  el('confirmExport').hidden = !showExport || !memoBlob;
+  const expBtn = el('confirmExport');
+  expBtn.textContent = tr('saveFirst');
+  expBtn.classList.remove('is-done');
+  expBtn.disabled = false;
+  expBtn.hidden = !showExport || !memoBlob;
   el('confirmDialog').showModal();
 }
 
@@ -698,6 +742,7 @@ async function startRecording() {
   }
 
   clearMemoImmediate();
+  discardOnStop = false;
   mediaStream = stream;
   recChunks = [];
   const mime = pickRecorderMime();
@@ -731,6 +776,12 @@ async function startRecording() {
     if (e.data && e.data.size > 0) recChunks.push(e.data);
   };
   recorder.onstop = () => {
+    if (discardOnStop) {
+      recChunks = [];
+      releaseMediaStream();
+      recorder = null;
+      return;
+    }
     const finalMime = recorder?.mimeType || mime || 'audio/webm';
     const finalExt = extFromMime(finalMime);
     const blob = new Blob(recChunks, { type: finalMime });
@@ -746,6 +797,7 @@ async function startRecording() {
     }
     mode = 'idle';
     stopLoop();
+    renderMarks();
     renderTransportUI();
     suspendIdleAudio();
   };
@@ -761,10 +813,12 @@ async function startRecording() {
     recorder = null;
     mode = 'idle';
     setNotice('noticeMicUnsupported', 'warn');
+    renderMarks();
     renderTransportUI();
     return;
   }
   setNotice('noticeRecording', 'warn');
+  renderMarks();
   renderTransportUI();
   startLoop();
 }
@@ -879,23 +933,39 @@ function triggerDownload(blob, filename) {
   a.click();
   a.remove();
   setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 1500);
+  hasExported = true;
   setNotice('noticeExported', 'ok', { file: filename });
   showToast(filename);
 }
 
 async function exportWav() {
-  if (!memoBlob || mode === 'recording') return;
+  if (!memoBlob || mode === 'recording') return false;
   playMechanicalClick('detent');
-  let out = wavBlob;
-  if (!out && wavReadyPromise) out = await wavReadyPromise;
-  if (!out) out = await prepareWavBlob(memoBlob);
-  if (!out) {
-    setNotice('noticeWavError', 'warn');
-    showToast(tr('noticeWavError'));
-    return;
+  const btn = el('btnWav');
+  btn.setAttribute('aria-busy', 'true');
+  btn.disabled = true;
+  try {
+    let out = wavBlob;
+    if (!out) {
+      if (!wavReadyPromise) wavReadyPromise = prepareWavBlob(memoBlob);
+      out = await wavReadyPromise;
+    }
+    if (!out) {
+      if (memoBlob) {
+        triggerDownload(memoBlob, fileStamp() + '.' + memoExt);
+        return true;
+      }
+      setNotice('noticeWavError', 'warn');
+      showToast(tr('noticeWavError'));
+      return false;
+    }
+    wavBlob = out;
+    triggerDownload(out, fileStamp() + '.wav');
+    return true;
+  } finally {
+    btn.removeAttribute('aria-busy');
+    renderTransportUI();
   }
-  wavBlob = out;
-  triggerDownload(out, fileStamp() + '.wav');
 }
 
 function exportNative() {
@@ -999,12 +1069,12 @@ el('btnMark').onclick = addMark;
 el('btnReset').onclick = () => {
   if (!memoBlob && mode === 'idle') return;
   playMechanicalClick('clear');
-  if (memoBlob) {
+  if (mode === 'recording' || memoBlob) {
     askConfirm({
       titleKey: 'confirmClearTitle',
       bodyKey: 'confirmClearBody',
       actionKey: 'confirmClearAction',
-      showExport: true
+      showExport: mode !== 'recording' && Boolean(memoBlob)
     }, () => clearMemoImmediate());
   } else {
     clearMemoImmediate();
@@ -1070,7 +1140,14 @@ el('confirmCancel').onclick = () => {
   el('confirmDialog').close();
 };
 el('confirmExport').onclick = async () => {
-  await exportWav();
+  const btn = el('confirmExport');
+  btn.disabled = true;
+  const ok = await exportWav();
+  btn.disabled = false;
+  if (ok) {
+    btn.textContent = '✓ ' + tr('saveFirst');
+    btn.classList.add('is-done');
+  }
 };
 el('confirmProceed').onclick = () => {
   const fn = pendingConfirm;
@@ -1089,6 +1166,8 @@ el('toggleSound').onchange = e => {
   if (prefs.keySound) playMechanicalClick('detent');
 };
 el('btnDemo').onclick = loadDemo;
+const demoInline = el('btnDemoInline');
+if (demoInline) demoInline.onclick = loadDemo;
 
 el('btnShare').onclick = async () => {
   const shareUrl = location.protocol === 'file:'
@@ -1119,14 +1198,22 @@ document.addEventListener('keydown', e => {
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (e.key === '?') { e.preventDefault(); helpDialog.showModal(); }
-  else if (e.key === ' ' && memoBlob && mode !== 'recording') {
+  else if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A' && memoBlob && mode !== 'recording') {
     e.preventDefault();
     togglePlay();
   } else if ((e.key === 'm' || e.key === 'M') && mode !== 'idle') {
     e.preventDefault();
     addMark();
-  } else if (e.key === 'Escape' && mode === 'playing') {
+  } else if (e.key === 'Escape' && (mode === 'playing' || mode === 'recording')) {
     stopTransport();
+  }
+});
+
+// Guard against accidental tab close while recording or holding an unsaved take.
+window.addEventListener('beforeunload', e => {
+  if (mode === 'recording' || (memoBlob && !isDemo && !hasExported)) {
+    e.preventDefault();
+    e.returnValue = '';
   }
 });
 

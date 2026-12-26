@@ -1,7 +1,7 @@
 # 專案交接
 
 ## 目標與使用情境
-- 產品：`pocket-tape`（百靈磁帶錄音機 / Pocket Tape），版本 `v001 · Beta`。
+- 產品：`pocket-tape`（百靈磁帶錄音機 / Pocket Tape），版本 `v002 · Beta`。
 - 定位：單次本機語音備忘錄（Dieter Rams 百靈工業風磁帶錄音機），100% 零上傳、純靜態離線可用。
 - 主要裝置：全裝置（行動裝置單手拇指操作優先，桌面滑鼠與鍵盤完整支援 `Space`/`M`/`Esc`/`?`/`Ctrl+S`/`⌘S`）。
 - 參考情境：經典卡式錄音機的視覺與操作邏輯（左供帶盤 → 右捲帶盤，錄音/播放/停止/打點/清空五顆實體機械鍵），數位延伸加入時間書籤與 0.75×/1×/1.25× 變速回放及一鍵 WAV/WebM 匯出，並明確提醒不依賴瀏覽器長期快取。
@@ -22,7 +22,11 @@
 - 授權與素材：全自製程式、純 Node zlib 圖示（`tools/icons.mjs`）、純 SVG 介面、純 Web Audio 合成音效；詳見 [RIGHTS.md](RIGHTS.md)。
 
 ## 本次更新的通用偏好與範本同步狀態
-- 2026-12-25：依 `webapp-kit` 最新範本建立（`.webapp-kit` 保留原始基準），對齊 `TASTE.md`、`design.md`、`languages.md`、`legal.md`、`publishing.md`（含 R020、R034、R042、R053）。
+- 2026-12-26（`v002`）：依 `docs/REVIEW.md` 完成 Top 3 與 4 項關鍵缺陷修繕：
+  1. **錄音安全閥與防復活（P0）**：`CLR`（`#btnReset`）於錄音中改一律彈出確認並於確定清空時設 `discardOnStop = true` 與清除 `recorder.onstop` 杜絕非同步復活；新增未匯出錄音的 `beforeunload` 離頁保護；修正播放靜音時 VU 表假跳（僅於 `!playAnalyser` 時才用 fallback）；解除 `playMediaSource` 建立後 `AudioContext` 無法休眠限制；改為按需轉檔 WAV 避免錄完立即佔用雙倍記憶體。
+  2. **防誤觸與操作流（P0/P1）**：`.transport-bar` 在 `MARK` 與 `CLR` 之間加入 `.transport-divider` 機械安全隔斷並更換誤導的退片圖示為清除圖示；`#toast` 升級 `popover="manual"` Top Layer 顯示（R098），且 `#confirmExport` 點擊下載 WAV 後於彈窗內即時顯示 `✓` 確認狀態；點擊 `#marksList` 書籤跳轉後自動從該處開播；全域 `Space` 快捷鍵不再劫持焦點在 `<button>` 上的操作，錄音中按 `Escape` 可安全停止錄音。
+  3. **首屏活化與 80/20 減法（P2）**：未錄音空狀態於 `#marksList` 直接提供「載入範例（`#btnDemoInline`）」44px 熱區按鈕；主畫面匯出區預設收斂為單一明確 WAV 主鍵（解碼失敗自動降級下載原生檔，僅在真實非 WAV 錄音時才顯示次要原生格式備援鍵）；卡帶 SVG 標籤 `MEMO · C-3` 改為 `MEMO · TYPE I`。
+- 2026-12-25（`v001`）：依 `webapp-kit` 最新範本建立（`.webapp-kit` 保留原始基準），對齊 `TASTE.md`、`design.md`、`languages.md`、`legal.md`、`publishing.md`（含 R020、R034、R042、R053）。
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
 - Local `webApps.html`：待發布階段刷新登記確認。
@@ -43,17 +47,18 @@ node tools/preview.mjs
 - 正式網址：`https://peterkuo.github.io/pocket-tape/`
 
 ## 如何查核線上版本與本機待發布內容
-- 正式站 `https://peterkuo.github.io/pocket-tape/version.js` 應顯示 `const RELEASE = 'v001';`，頁首顯示 `v001 · Beta by TaiOne`。
+- 正式站 `https://peterkuo.github.io/pocket-tape/version.js` 應顯示 `const RELEASE = 'v002';`，頁首顯示 `v002 · Beta by TaiOne`。
 
 ## 統計、搜尋驗證及索引狀態
 - GoatCounter：`https://taione.goatcounter.com/count?p=/pocket-tape/`，僅正式站線上瀏覽觸發一次，排除本機、離線與下載檔，零私人資料。
 - Google Search Console：尚未設定（屬專案外後台項目）。
 
 ## 已測項目與結果、實機待測項目
-- `node --test tools/verify.mjs`：21/21 通過（含 18 語系完整翻譯與佔位符、`offline.html` 一致性、`sw.js` 離線資源、R042/R053 檢驗、WAV RIFF 標頭、雙軸面積守恆與 `fmtTime` 浮點邊界）。
-- `node ../webapp-kit/tools/stability-lint.mjs pocket-tape`：`PASS`（0 error / 0 warn）。
-- `node ../webapp-kit/tools/stability-smoke.mjs pocket-tape`：`PASS`（5/5 gates：clean-load、corrupt-storage、viewports-overflow、offline-mode、rapid-clicks）。
-- 無頭瀏覽器 E2E（桌面 1280×800、手機 390×844 與 844×390、`zh-TW`/`de`/`ar` RTL 與 `file://` 開啟 `offline.html`）：0 `console.error`、0 `pageerror`、無水平溢位；驗證載入範例磁帶、播放時雙捲帶軸半徑連動（`rL: 45.45 -> 43.58`, `rR: 23.73 -> 27.02`）、打點新增書籤（3→4）、點擊書籤跳回 `00:02.4`、WAV 下載觸發、變速偏好重載還原。
+- `v002`（2026-12-26）全量驗證：
+  - `node tools/offline.mjs`：已重建單檔離線版 `offline.html`（`v002`）。
+  - `node --test tools/verify.mjs`：22/22 通過（含新增 `v002` 安全閥、Top Layer Toast、空狀態示範入口與鍵盤防護回歸測試）。
+  - `node ../webapp-kit/tools/stability-lint.mjs pocket-tape`：`PASS`（0 error / 0 warn）。
+  - `node ../webapp-kit/tools/stability-smoke.mjs pocket-tape`：`PASS`（5/5 gates：clean-load、corrupt-storage、viewports-overflow、offline-mode、rapid-clicks）。
 - **實機待測**：iPhone Safari / Android Chrome 真實麥克風授權、錄音品質、鎖屏行為、加入主畫面獨立視窗與機械按鍵音效體感。
 
 ## 已知限制與下一步
